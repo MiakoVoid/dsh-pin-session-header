@@ -144,6 +144,11 @@ const overlay = registered.find(entry => entry.options.name === 'shell.overlay')
 assert.equal(overlay.options.id, 'pin-session-header.recent')
 assert.equal(overlay.options.locale, 'pinSessionHeader')
 const overlayInjected = overlay.options.inject()
+const enhancements = overlay.Component({})
+assert.equal(enhancements.type, React.Fragment)
+assert.equal(enhancements.children.length, 2)
+assert.equal(enhancements.children[0].type.name, 'RecentSectionHost')
+assert.equal(enhancements.children[1].type.name, 'VirtualGroupsHost')
 overlayInjected.openSession('s2')
 assert.equal(JSON.stringify(calls.splice(0)), JSON.stringify([['open', 's2']]))
 await overlayInjected.archiveSession('s2')
@@ -196,6 +201,10 @@ const rows = mod.__test.selectRecentRows(sessionList, workspaceSnapshot, 3)
 assert.deepEqual(Array.from(rows, row => [row.summary.id, row.pinned]), [
   ['p1', true], ['s1', false], ['s2', false], ['s3', false],
 ])
+const allRecent = mod.__test.selectRecentRows(sessionList, workspaceSnapshot, Number.MAX_SAFE_INTEGER, NOW)
+assert.equal(allRecent.length, 7)
+assert.equal(mod.__test.visibleRecentRows(allRecent, false).length, 5)
+assert.equal(mod.__test.visibleRecentRows(allRecent, true).length, 7)
 
 const section = mod.__test.RecentSection({
   useWorkspaces: selector => selector(workspaceSnapshot),
@@ -211,12 +220,18 @@ const section = mod.__test.RecentSection({
 assert.equal(section.type, 'section')
 assert.equal(section.props['aria-label'], 'recentTitle')
 const rowsFound = findRowElements(section).map(element => mod.__test.RecentRow(element.props))
-assert.equal(rowsFound.length, 6)
+assert.equal(rowsFound.length, 5)
 assert.equal(rowsFound[0].props['data-dsh-recent-session'], 'p1')
 assert.equal(rowsFound[1].props['data-dsh-recent-session'], 's1')
 assert.equal(rowsFound[0].props['data-selected'], undefined)
 assert.equal(rowsFound[1].props['data-selected'], 'true')
-assert.equal(rowsFound.length, 6)
+assert.equal(rowsFound.length, 5)
+assert.equal(rowsFound[4].props['data-dsh-recent-session'], 's4')
+assert.ok(!rowsFound.some(row => row.props['data-dsh-recent-session'] === 's5'))
+const overflowButton = findButtonByClass(section, 'dsh-recent-overflow')
+assert.ok(overflowButton)
+assert.equal(overflowButton.props['aria-expanded'], false)
+assert.equal(overflowButton.children[0], 'recentExpand')
 assert.ok(!rowsFound.some(row => row.props['data-dsh-recent-session'] === 'old'))
 assert.ok(!rowsFound.some(row => row.props['data-dsh-recent-session'] === 'pold'))
 assert.equal(findByClass(rowsFound[0], 'dsh-recent-time').children[0], 'timeDays')
@@ -260,6 +275,31 @@ pinnedMore.props.onClick({
 })
 assert.equal(JSON.stringify(calls.splice(0)), JSON.stringify([['menu', 'p1', 10, 20]]))
 
+const originalUseState = React.useState
+let stateIndex = 0
+React.useState = initial => {
+  stateIndex += 1
+  if (stateIndex === 2) return [true, () => {}]
+  return [typeof initial === 'function' ? initial() : initial, () => {}]
+}
+const expandedSection = mod.__test.RecentSection({
+  useWorkspaces: selector => selector(workspaceSnapshot),
+  useSessions: selector => selector(sessionList),
+  openSession() {},
+  archiveSession() {},
+  pin() {},
+  unpin() {},
+  useSessionAccess: () => true,
+  useContextMenu,
+  t: key => key,
+})
+React.useState = originalUseState
+assert.equal(findRowElements(expandedSection).length, 7)
+const collapseButton = findButtonByClass(expandedSection, 'dsh-recent-overflow')
+assert.ok(collapseButton)
+assert.equal(collapseButton.props['aria-expanded'], true)
+assert.equal(collapseButton.children[0], 'recentCollapse')
+
 const restrictedRow = mod.__test.RecentSection({
   useWorkspaces: selector => selector(workspaceSnapshot),
   useSessions: selector => selector(sessionList),
@@ -272,8 +312,8 @@ const restrictedRow = mod.__test.RecentSection({
   t: key => key,
 })
 const restrictedRows = findRowElements(restrictedRow).map(element => mod.__test.RecentRow(element.props))
-assert.equal(restrictedRows.length, 6)
-assert.equal(findButtons(restrictedRows).length, 12)
+assert.equal(restrictedRows.length, 5)
+assert.equal(findButtons(restrictedRows).length, 10)
 assert.equal(findButtons(restrictedRows).filter(button => button.props['aria-label'] === 'archive').length, 0)
 assert.equal(findButtons(restrictedRows).filter(button => button.props['aria-label'] === 'pin').length, 0)
 

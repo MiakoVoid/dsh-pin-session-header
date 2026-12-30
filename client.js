@@ -22,6 +22,8 @@ window.__ModuleLoader__.load({
       archiveRunning: '会话仍在运行，请从 ⋯ 菜单中归档',
       more: '更多操作',
       recentTitle: '最近',
+      recentExpand: '展开其余 {n} 个会话',
+      recentCollapse: '收起',
       pinnedIndicator: '已置顶',
       timeNow: '刚刚',
       timeMinutes: '{n}分钟',
@@ -49,6 +51,8 @@ window.__ModuleLoader__.load({
       archiveRunning: 'Session is still running. Archive it from the ⋯ menu.',
       more: 'More actions',
       recentTitle: 'Recent',
+      recentExpand: 'Show {n} more sessions',
+      recentCollapse: 'Collapse',
       pinnedIndicator: 'Pinned',
       timeNow: 'now',
       timeMinutes: '{n}min',
@@ -112,6 +116,9 @@ window.__ModuleLoader__.load({
 .dsh-recent-icon-button:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);outline:none}
 @media (hover:hover){.dsh-recent-icon-button:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}}
 .dsh-recent-icon-button svg{display:block;flex:none}
+.dsh-recent-overflow{width:100%;height:28px;border:none;border-radius:var(--dsw-radius-sm,6px);padding:0 var(--dsh-sidebar-row-padding,8px) 0 calc(var(--dsh-sidebar-row-padding,8px) + 16px + var(--dsh-sidebar-label-gap,4px));background:transparent;cursor:pointer;text-align:left;font:inherit;font-size:12px;color:var(--dsw-alias-label-tertiary)}
+@media (hover:hover){.dsh-recent-overflow:hover{background:transparent;color:var(--dsw-alias-label-secondary)}}
+.dsh-recent-overflow:focus-visible{color:var(--dsw-alias-label-secondary);outline:none}
 .dsh-recent-error{padding:2px 8px 0 var(--dsh-sidebar-row-padding,8px);color:var(--dsw-alias-label-caption);font-size:12px;line-height:1.4}
 `
 
@@ -398,6 +405,11 @@ window.__ModuleLoader__.load({
       return rows
     }
 
+    /** Slice the Recent rows shown before the native-style overflow toggle. */
+    function visibleRecentRows(rows, expanded, limit = RECENT_LIMIT) {
+      return expanded || rows.length <= limit ? rows : rows.slice(0, limit)
+    }
+
     function sessionTitle(summary) {
       return summary.displayTitle || summary.title || summary.id
     }
@@ -546,7 +558,9 @@ window.__ModuleLoader__.load({
       const workspaceSnapshot = useWorkspaces(snapshot => snapshot)
       const list = useSessions(snapshot => snapshot)
       const [now, setNow] = React.useState(Date.now())
-      const rows = selectRecentRows(list, workspaceSnapshot, RECENT_LIMIT, now)
+      const [expanded, setExpanded] = React.useState(false)
+      const allRows = selectRecentRows(list, workspaceSnapshot, Number.MAX_SAFE_INTEGER, now)
+      const rows = visibleRecentRows(allRows, expanded)
       const currentId = currentSessionId(list)
       const [error, setError] = React.useState(null)
       const errorTimer = React.useRef(null)
@@ -596,6 +610,12 @@ window.__ModuleLoader__.load({
           useContextMenu: props.useContextMenu,
           useSessionStatus: props.useSessionStatus,
         }))),
+        allRows.length > RECENT_LIMIT && h('button', {
+          type: 'button',
+          className: 'dsh-recent-overflow',
+          'aria-expanded': expanded,
+          onClick: () => { setExpanded(value => !value) },
+        }, expanded ? t('recentCollapse') : String(t('recentExpand')).replace('{n}', String(allRows.length - RECENT_LIMIT))),
         error && h('span', { className: 'dsh-recent-error', role: 'status' }, t(error)))
     }
 
@@ -1008,6 +1028,13 @@ window.__ModuleLoader__.load({
       return createPortal(h(RecentSection, props), host)
     }
 
+    /** One overlay entry mounts both sidebar enhancements. */
+    function SidebarEnhancements(props) {
+      return h(React.Fragment, null,
+        h(RecentSectionHost, props),
+        h(VirtualGroupsHost, props))
+    }
+
     return {
       inject: ['slots', 'locale', 'uiWorkspace', 'remote', 'remote:workspace'],
       apply(ctx) {
@@ -1047,13 +1074,14 @@ window.__ModuleLoader__.load({
             pin: (sessionId) => callPin('pinSession', sessionId),
             unpin: (sessionId) => callPin('unpinSession', sessionId),
           }),
-        }, RecentSectionHost))
+        }, SidebarEnhancements))
       },
       __test: {
         RecentRow,
         selectRecentRows,
         findRecentHostTarget,
         RecentSection,
+        visibleRecentRows,
         VirtualGroupsForWorkspace,
         VirtualGroupsHost,
         findWorkspaceGroupTargets,
