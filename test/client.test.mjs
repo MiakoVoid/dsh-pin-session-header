@@ -203,8 +203,11 @@ assert.deepEqual(Array.from(rows, row => [row.summary.id, row.pinned]), [
 ])
 const allRecent = mod.__test.selectRecentRows(sessionList, workspaceSnapshot, Number.MAX_SAFE_INTEGER, NOW)
 assert.equal(allRecent.length, 7)
-assert.equal(mod.__test.visibleRecentRows(allRecent, false).length, 5)
-assert.equal(mod.__test.visibleRecentRows(allRecent, true).length, 7)
+assert.equal(mod.__test.visibleRecentRows(allRecent, 5).length, 5)
+assert.equal(mod.__test.visibleRecentRows(allRecent, 10).length, 7)
+assert.equal(mod.__test.nextRecentLimit(5, 14), 10)
+assert.equal(mod.__test.nextRecentLimit(10, 14), 14)
+assert.equal(mod.__test.nextRecentLimit(14, 14), 5)
 
 const section = mod.__test.RecentSection({
   useWorkspaces: selector => selector(workspaceSnapshot),
@@ -279,7 +282,7 @@ const originalUseState = React.useState
 let stateIndex = 0
 React.useState = initial => {
   stateIndex += 1
-  if (stateIndex === 2) return [true, () => {}]
+  if (stateIndex === 2) return [10, () => {}]
   return [typeof initial === 'function' ? initial() : initial, () => {}]
 }
 const expandedSection = mod.__test.RecentSection({

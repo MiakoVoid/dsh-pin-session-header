@@ -449,9 +449,14 @@ window.__ModuleLoader__.load({
       return rows
     }
 
-    /** Slice the Recent rows shown before the native-style overflow toggle. */
-    function visibleRecentRows(rows, expanded, limit = RECENT_LIMIT) {
-      return expanded || rows.length <= limit ? rows : rows.slice(0, limit)
+    /** Slice the Recent rows shown for the current reveal count. */
+    function visibleRecentRows(rows, count) {
+      return rows.slice(0, Math.max(0, count))
+    }
+
+    /** Reveal Recent rows in batches of five; collapse once everything is visible. */
+    function nextRecentLimit(current, total, step = RECENT_LIMIT) {
+      return current >= total ? RECENT_LIMIT : Math.min(current + step, total)
     }
 
     function sessionTitle(summary) {
@@ -620,9 +625,10 @@ window.__ModuleLoader__.load({
       const workspaceSnapshot = useWorkspaces(snapshot => snapshot)
       const list = useSessions(snapshot => snapshot)
       const [now, setNow] = React.useState(Date.now())
-      const [expanded, setExpanded] = React.useState(false)
+      const [visibleCount, setVisibleCount] = React.useState(RECENT_LIMIT)
       const allRows = selectRecentRows(list, workspaceSnapshot, Number.MAX_SAFE_INTEGER, now)
-      const rows = visibleRecentRows(allRows, expanded)
+      const rows = visibleRecentRows(allRows, visibleCount)
+      const allVisible = visibleCount >= allRows.length
       const currentId = currentSessionId(list)
       const [error, setError] = React.useState(null)
       const errorTimer = React.useRef(null)
@@ -675,9 +681,9 @@ window.__ModuleLoader__.load({
         allRows.length > RECENT_LIMIT && h('button', {
           type: 'button',
           className: 'dsh-recent-overflow',
-          'aria-expanded': expanded,
-          onClick: () => { setExpanded(value => !value) },
-        }, expanded ? t('recentCollapse') : String(t('recentExpand')).replace('{n}', String(allRows.length - RECENT_LIMIT))),
+          'aria-expanded': visibleCount > RECENT_LIMIT,
+          onClick: () => { setVisibleCount(value => nextRecentLimit(value, allRows.length)) },
+        }, allVisible ? t('recentCollapse') : String(t('recentExpand')).replace('{n}', String(allRows.length - visibleCount))),
         error && h('span', { className: 'dsh-recent-error', role: 'status' }, t(error)))
     }
 
@@ -1448,6 +1454,7 @@ window.__ModuleLoader__.load({
         findRecentHostTarget,
         RecentSection,
         visibleRecentRows,
+        nextRecentLimit,
         VirtualGroupsForWorkspace,
         VirtualGroupsHost,
         findWorkspaceGroupTargets,
