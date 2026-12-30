@@ -1,0 +1,9 @@
+# Pin session header button
+
+Adds a pin/unpin button to the right side of the DeepSeek Harness conversation header. It uses the same pin state and host operations as the native sidebar pin action.
+
+Adds a "最近" (Recent) section above the Workspaces section in the sidebar: pinned sessions appear first in pin order, followed by up to five recently updated non-archived sessions. Clicking a row opens that session. Each row offers archive, pin/unpin, and a More menu that opens the native session context menu (rename, fork, copy ID, archive, pin, and other registered session actions).
+
+## Install
+
+Install as a DSH bundle; no build step or runtime dependency is required. Either add the repository with `dsh plugin add https://github.com/MiakoVoid/dsh-pin-session-header`, or download a release tarball and install it as a local bundle. Restart DSH after installation.
