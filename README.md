@@ -2,7 +2,7 @@
 
 Adds a pin/unpin button to the right side of the DeepSeek Harness conversation header. It uses the same pin state and host operations as the native sidebar pin action.
 
-Adds a "最近" (Recent) section above the Workspaces section in the sidebar: pinned sessions appear first in pin order, followed by up to five recently updated non-archived sessions. Clicking a row opens that session. Each row offers archive, pin/unpin, and a More menu that opens the native session context menu (rename, fork, copy ID, archive, pin, and other registered session actions).
+Adds a "最近" (Recent) section above the Workspaces section in the sidebar: pinned sessions appear first in pin order, followed by up to five recently updated non-archived sessions from the last seven days. Clicking a row opens that session. Normally a row shows its pin indicator and relative update time; hovering or focusing it reveals archive, pin/unpin, and a More menu that opens the native session context menu (rename, fork, copy ID, archive, pin, and other registered session actions).
 
 ## Install
 

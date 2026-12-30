@@ -7,6 +7,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'pinSessionHeader'
     const RECENT_LIMIT = 5
+    const WEEK_MS = 7 * 24 * 60 * 60 * 1000
     const RECENT_HOST_ATTR = 'data-dsh-recent-host'
     const zh = {
       pin: '置顶会话',
@@ -19,6 +20,12 @@ window.__ModuleLoader__.load({
       more: '更多操作',
       recentTitle: '最近',
       pinnedIndicator: '已置顶',
+      timeNow: '刚刚',
+      timeMinutes: '{n}分钟',
+      timeHours: '{n}小时',
+      timeDays: '{n}天',
+      timeMonths: '{n}个月',
+      timeYears: '{n}年',
     }
     const en = {
       pin: 'Pin session',
@@ -31,6 +38,12 @@ window.__ModuleLoader__.load({
       more: 'More actions',
       recentTitle: 'Recent',
       pinnedIndicator: 'Pinned',
+      timeNow: 'now',
+      timeMinutes: '{n}min',
+      timeHours: '{n}h',
+      timeDays: '{n}d',
+      timeMonths: '{n}mo',
+      timeYears: '{n}y',
     }
 
     const CSS = `
@@ -48,12 +61,19 @@ window.__ModuleLoader__.load({
 .dsh-recent-section{flex:none;display:flex;flex-direction:column;padding-bottom:0;box-sizing:border-box}
 .dsh-recent-heading{position:relative;left:-1px;display:flex;align-items:center;height:36px;margin:0;padding:0 0 0 var(--dsh-sidebar-row-padding,8px);color:var(--dsw-alias-label-tertiary);font:inherit;font-size:inherit;font-weight:inherit;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
 .dsh-recent-list{display:flex;flex-direction:column;gap:2px}
-.dsh-recent-row{display:flex;align-items:center;gap:2px;width:100%;height:32px;margin:0;padding:0 4px 0 0;box-sizing:border-box;color:var(--dsw-alias-label-primary)}
+.dsh-recent-row{display:flex;align-items:center;gap:2px;width:100%;height:32px;margin:0;padding:0 4px 0 0;border-radius:var(--dsw-radius-md);box-sizing:border-box;color:var(--dsw-alias-label-primary)}
 .dsh-recent-row-main{display:flex;flex:1;min-width:0;align-items:center;height:32px;margin:0;padding:0 4px 0 var(--dsh-sidebar-row-padding,8px);border:0;border-radius:var(--dsw-radius-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;box-sizing:border-box}
-.dsh-recent-row-main:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none}
-@media (hover:hover){.dsh-recent-row-main:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dsh-recent-row-main:focus-visible{outline:none}
+.dsh-recent-row:focus-within{background:var(--dsw-alias-interactive-bg-hover)}
+@media (hover:hover){.dsh-recent-row:hover{background:var(--dsw-alias-interactive-bg-hover)}}
 .dsh-recent-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-recent-actions{display:inline-flex;flex:none;align-items:center}
+.dsh-recent-resting{flex:none;display:inline-flex;align-items:center;gap:6px;margin-left:8px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.dsh-recent-pin-indicator{display:inline-flex;align-items:center;color:var(--dsw-alias-label-caption)}
+.dsh-recent-time{flex:none;white-space:nowrap}
+.dsh-recent-actions{display:none;flex:none;align-items:center;gap:0}
+.dsh-recent-row:hover .dsh-recent-resting,.dsh-recent-row:focus-within .dsh-recent-resting{display:none}
+.dsh-recent-row:hover .dsh-recent-actions,.dsh-recent-row:focus-within .dsh-recent-actions{display:inline-flex}
+@media (hover:none){.dsh-recent-actions{display:inline-flex}.dsh-recent-resting{display:none}}
 .dsh-recent-icon-button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:var(--dsw-radius-xs,6px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .dsh-recent-icon-button[data-pinned='true']{color:var(--dsw-alias-label-primary)}
 .dsh-recent-icon-button:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);outline:none}
@@ -152,23 +172,25 @@ window.__ModuleLoader__.load({
           error && h('span', { className: 'dsh-pin-header-error', role: 'status' }, t(error))))
     }
 
-    /** Pinned rows first, then the most recently updated ordinary rows. */
-    function selectRecentRows(list, workspaceSnapshot, limit) {
+    /** Pinned rows first, then the most recently updated ordinary rows, all within one week. */
+    function selectRecentRows(list, workspaceSnapshot, limit, now = Date.now()) {
       const byId = list && list.byId ? list.byId : {}
       const archived = new Set(workspaceSnapshot.archivedSessionIds || [])
       const pinnedIds = workspaceSnapshot.pinnedSessionIds || []
       const pinnedSet = new Set(pinnedIds)
+      const cutoff = now - WEEK_MS
+      const isRecent = summary => (Number(summary.updatedAt) || 0) >= cutoff
       const rows = []
       const seen = new Set()
       for (const id of pinnedIds) {
         const summary = byId[id]
-        if (!summary || summary.blank || archived.has(id) || seen.has(id)) continue
+        if (!summary || summary.blank || archived.has(id) || seen.has(id) || !isRecent(summary)) continue
         seen.add(id)
         rows.push({ summary, pinned: true })
       }
       const recent = Object.values(byId)
         .filter(summary => summary && !summary.blank && !archived.has(summary.id)
-          && !pinnedSet.has(summary.id) && summary.parentId === undefined)
+          && !pinnedSet.has(summary.id) && summary.parentId === undefined && isRecent(summary))
         .sort((left, right) => (Number(right.updatedAt) || 0) - (Number(left.updatedAt) || 0))
         .slice(0, limit)
       for (const summary of recent) rows.push({ summary, pinned: false })
@@ -179,14 +201,35 @@ window.__ModuleLoader__.load({
       return summary.displayTitle || summary.title || summary.id
     }
 
+    function relativeTime(at, now) {
+      const MIN = 60_000
+      const HOUR = 3_600_000
+      const DAY = 86_400_000
+      const diff = Math.max(0, now - (Number(at) || 0))
+      if (diff < MIN) return { unit: 'Now', n: 0 }
+      if (diff < HOUR) return { unit: 'Minutes', n: Math.floor(diff / MIN) }
+      if (diff < DAY) return { unit: 'Hours', n: Math.floor(diff / HOUR) }
+      if (diff < 30 * DAY) return { unit: 'Days', n: Math.floor(diff / DAY) }
+      if (diff < 365 * DAY) return { unit: 'Months', n: Math.floor(diff / (30 * DAY)) }
+      return { unit: 'Years', n: Math.floor(diff / (365 * DAY)) }
+    }
+
+    function timeLabel(at, now, t) {
+      const { unit, n } = relativeTime(at, now)
+      if (unit === 'Now') return t('timeNow')
+      return String(t(`time${unit}`)).replace('{n}', String(n))
+    }
+
     function RecentRow(props) {
-      const { summary, pinned, openSession, onTogglePin, onArchive, t, useSessionAccess, useContextMenu } = props
+      const { summary, pinned, openSession, onTogglePin, onArchive, t, useSessionAccess, useContextMenu, now } = props
       const title = sessionTitle(summary)
       const allowedPin = useSessionAccess(summary.id, pinned ? 'workspace/unpinSession' : 'workspace/pinSession')
       const allowedArchive = useSessionAccess(summary.id, 'workspace/archiveSession')
       const label = t(pinned ? 'unpin' : 'pin')
       const archiveLabel = t('archive')
       const moreLabel = t('more')
+      const pinIndicatorLabel = t('pinnedIndicator')
+      const time = timeLabel(summary.updatedAt, now, t)
       const menu = typeof useContextMenu === 'function' ? useContextMenu() : null
       const target = { kind: 'session', value: { sessionId: summary.id, displayTitle: title } }
       const menuProps = menu
@@ -228,14 +271,26 @@ window.__ModuleLoader__.load({
         className: 'dsh-recent-row-main',
         title,
         onClick: () => { openSession(summary.id) },
-      }, h('span', { className: 'dsh-recent-title' }, title)),
+      },
+      h('span', { className: 'dsh-recent-title' }, title),
+      h('span', { className: 'dsh-recent-resting' },
+        pinned && h('span', {
+          className: 'dsh-recent-pin-indicator',
+          role: 'img',
+          'aria-label': pinIndicatorLabel,
+          title: pinIndicatorLabel,
+        }, h(PinIcon, { filled: true, size: 14 })),
+        h('span', { className: 'dsh-recent-time' }, time))),
       h('span', { className: 'dsh-recent-actions' },
         allowedArchive && h('button', {
           type: 'button',
           className: 'dsh-recent-icon-button',
           'aria-label': archiveLabel,
           title: archiveLabel,
-          onClick: () => { onArchive(summary.id) },
+          onClick: (event) => {
+            if (event) event.stopPropagation()
+            onArchive(summary.id)
+          },
         }, h(ArchiveIcon, { size: 14 })),
         allowedPin && h('button', {
           type: 'button',
@@ -244,7 +299,10 @@ window.__ModuleLoader__.load({
           'aria-label': label,
           'aria-pressed': pinned,
           title: label,
-          onClick: () => { onTogglePin(summary.id, pinned) },
+          onClick: (event) => {
+            if (event) event.stopPropagation()
+            onTogglePin(summary.id, pinned)
+          },
         }, h(PinIcon, { filled: pinned, size: 14 })),
         moreProps && h('button', {
           type: 'button',
@@ -257,12 +315,18 @@ window.__ModuleLoader__.load({
       const { useWorkspaces, useSessions, openSession, archiveSession, pin, unpin, t } = props
       const workspaceSnapshot = useWorkspaces(snapshot => snapshot)
       const list = useSessions(snapshot => snapshot)
-      const rows = selectRecentRows(list, workspaceSnapshot, RECENT_LIMIT)
+      const [now, setNow] = React.useState(Date.now())
+      const rows = selectRecentRows(list, workspaceSnapshot, RECENT_LIMIT, now)
       const [error, setError] = React.useState(null)
       const errorTimer = React.useRef(null)
       React.useEffect(() => () => {
         if (errorTimer.current) clearTimeout(errorTimer.current)
       }, [])
+      React.useEffect(() => {
+        if (rows.length === 0) return
+        const timer = setInterval(() => { setNow(Date.now()) }, 60000)
+        return () => { clearInterval(timer) }
+      }, [rows.length])
       if (rows.length === 0) return null
       const togglePin = (sessionId, pinned) => {
         if (errorTimer.current) clearTimeout(errorTimer.current)
@@ -295,6 +359,7 @@ window.__ModuleLoader__.load({
           onTogglePin: togglePin,
           onArchive: archive,
           t,
+          now,
           useSessionAccess: props.useSessionAccess,
           useContextMenu: props.useContextMenu,
         }))),

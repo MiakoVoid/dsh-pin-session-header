@@ -155,23 +155,27 @@ assert.equal(JSON.stringify(calls.splice(0)), JSON.stringify([['pin', 's2'], ['u
 const makeSummary = (id, updatedAt, extra = {}) => ({
   id, displayTitle: `Title ${id}`, updatedAt, blank: false, ...extra,
 })
+const NOW = Date.now()
+const DAY = 24 * 60 * 60 * 1000
 const sessionList = {
   byId: {
-    p1: makeSummary('p1', 10),
-    p2: makeSummary('p2', 20),
-    s1: makeSummary('s1', 100),
-    s2: makeSummary('s2', 90),
-    s3: makeSummary('s3', 80),
-    s4: makeSummary('s4', 70),
-    s5: makeSummary('s5', 60),
-    s6: makeSummary('s6', 50),
-    archived: makeSummary('archived', 110),
-    blank: makeSummary('blank', 120, { blank: true }),
-    child: makeSummary('child', 130, { parentId: 's1' }),
+    p1: makeSummary('p1', NOW - 2 * DAY),
+    p2: makeSummary('p2', NOW - 3 * DAY),
+    pold: makeSummary('pold', NOW - 9 * DAY),
+    old: makeSummary('old', NOW - 8 * DAY),
+    s1: makeSummary('s1', NOW - 10 * 60 * 1000),
+    s2: makeSummary('s2', NOW - 2 * 60 * 60 * 1000),
+    s3: makeSummary('s3', NOW - 3 * DAY),
+    s4: makeSummary('s4', NOW - 4 * DAY),
+    s5: makeSummary('s5', NOW - 5 * DAY),
+    s6: makeSummary('s6', NOW - 6 * DAY),
+    archived: makeSummary('archived', NOW - DAY),
+    blank: makeSummary('blank', NOW - 1000, { blank: true }),
+    child: makeSummary('child', NOW - 1000, { parentId: 's1' }),
   },
 }
 const workspaceSnapshot = {
-  pinnedSessionIds: ['p2', 'p1'],
+  pinnedSessionIds: ['pold', 'p2', 'p1'],
   archivedSessionIds: ['p2', 'archived'],
 }
 const menuTargets = []
@@ -210,6 +214,10 @@ const rowsFound = findRowElements(section).map(element => mod.__test.RecentRow(e
 assert.equal(rowsFound.length, 6)
 assert.equal(rowsFound[0].props['data-dsh-recent-session'], 'p1')
 assert.equal(rowsFound[1].props['data-dsh-recent-session'], 's1')
+assert.equal(rowsFound.length, 6)
+assert.ok(!rowsFound.some(row => row.props['data-dsh-recent-session'] === 'old'))
+assert.ok(!rowsFound.some(row => row.props['data-dsh-recent-session'] === 'pold'))
+assert.equal(findByClass(rowsFound[0], 'dsh-recent-time').children[0], 'timeDays')
 const pinnedOpen = findButtonByClass(rowsFound[0], 'dsh-recent-row-main')
 const pinnedToggle = findButtonByLabel(rowsFound[0], 'unpin')
 const pinnedArchive = findButtonByLabel(rowsFound[0], 'archive')
@@ -309,6 +317,23 @@ function findRowElements(node, found = []) {
 
 function findButtonByClass(node, className) {
   return findButtons(node).find(button => button.props.className === className)
+}
+
+function findByClass(node, className) {
+  if (!node || typeof node !== 'object') return undefined
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findByClass(child, className)
+      if (found) return found
+    }
+    return undefined
+  }
+  if (node.props && node.props.className === className) return node
+  for (const child of node.children || []) {
+    const found = findByClass(child, className)
+    if (found) return found
+  }
+  return undefined
 }
 
 function findButtonByLabel(node, label) {
