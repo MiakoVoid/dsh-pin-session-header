@@ -65,14 +65,15 @@ window.__ModuleLoader__.load({
 .dsh-recent-row-main{display:flex;flex:1;min-width:0;align-items:center;height:32px;margin:0;padding:0 4px 0 var(--dsh-sidebar-row-padding,8px);border:0;border-radius:var(--dsw-radius-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;box-sizing:border-box}
 .dsh-recent-row-main:focus-visible{outline:none}
 .dsh-recent-row:focus-within{background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-recent-row[data-selected='true']{background:var(--dsw-alias-interactive-bg-hover)}
 @media (hover:hover){.dsh-recent-row:hover{background:var(--dsw-alias-interactive-bg-hover)}}
 .dsh-recent-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-recent-resting{flex:none;display:inline-flex;align-items:center;gap:6px;margin-left:8px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
 .dsh-recent-pin-indicator{display:inline-flex;align-items:center;color:var(--dsw-alias-label-caption)}
 .dsh-recent-time{flex:none;white-space:nowrap}
 .dsh-recent-actions{display:none;flex:none;align-items:center;gap:0}
-.dsh-recent-row:hover .dsh-recent-resting,.dsh-recent-row:focus-within .dsh-recent-resting{display:none}
-.dsh-recent-row:hover .dsh-recent-actions,.dsh-recent-row:focus-within .dsh-recent-actions{display:inline-flex}
+.dsh-recent-row:hover .dsh-recent-resting,.dsh-recent-row:focus-within .dsh-recent-resting,.dsh-recent-row[data-selected='true'] .dsh-recent-resting{display:none}
+.dsh-recent-row:hover .dsh-recent-actions,.dsh-recent-row:focus-within .dsh-recent-actions,.dsh-recent-row[data-selected='true'] .dsh-recent-actions{display:inline-flex}
 @media (hover:none){.dsh-recent-actions{display:inline-flex}.dsh-recent-resting{display:none}}
 .dsh-recent-icon-button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:var(--dsw-radius-xs,6px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .dsh-recent-icon-button[data-pinned='true']{color:var(--dsw-alias-label-primary)}
@@ -201,6 +202,20 @@ window.__ModuleLoader__.load({
       return summary.displayTitle || summary.title || summary.id
     }
 
+    function currentSessionId(list) {
+      const byId = list && list.byId ? list.byId : {}
+      let session = Object.values(byId).find(row => (row.retainedBy && row.retainedBy.mainView || 0) > 0)
+      const seen = new Set()
+      while ((session?.origin === 'subagent' || session?.origin === 'side')
+        && session.parentId !== undefined && !seen.has(session.id)) {
+        seen.add(session.id)
+        const parent = byId[session.parentId]
+        if (!parent) break
+        session = parent
+      }
+      return session?.id
+    }
+
     function relativeTime(at, now) {
       const MIN = 60_000
       const HOUR = 3_600_000
@@ -221,7 +236,7 @@ window.__ModuleLoader__.load({
     }
 
     function RecentRow(props) {
-      const { summary, pinned, openSession, onTogglePin, onArchive, t, useSessionAccess, useContextMenu, now } = props
+      const { summary, pinned, selected, openSession, onTogglePin, onArchive, t, useSessionAccess, useContextMenu, now } = props
       const title = sessionTitle(summary)
       const allowedPin = useSessionAccess(summary.id, pinned ? 'workspace/unpinSession' : 'workspace/pinSession')
       const allowedArchive = useSessionAccess(summary.id, 'workspace/archiveSession')
@@ -264,12 +279,14 @@ window.__ModuleLoader__.load({
         className: 'dsh-recent-row',
         'data-dsh-recent-session': summary.id,
         'data-pinned': pinned ? 'true' : undefined,
+        'data-selected': selected ? 'true' : undefined,
         ...menuProps,
       },
       h('button', {
         type: 'button',
         className: 'dsh-recent-row-main',
         title,
+        'aria-current': selected ? 'page' : undefined,
         onClick: () => { openSession(summary.id) },
       },
       h('span', { className: 'dsh-recent-title' }, title),
@@ -317,6 +334,7 @@ window.__ModuleLoader__.load({
       const list = useSessions(snapshot => snapshot)
       const [now, setNow] = React.useState(Date.now())
       const rows = selectRecentRows(list, workspaceSnapshot, RECENT_LIMIT, now)
+      const currentId = currentSessionId(list)
       const [error, setError] = React.useState(null)
       const errorTimer = React.useRef(null)
       React.useEffect(() => () => {
@@ -355,6 +373,7 @@ window.__ModuleLoader__.load({
           key: summary.id,
           summary,
           pinned,
+          selected: summary.id === currentId,
           openSession,
           onTogglePin: togglePin,
           onArchive: archive,

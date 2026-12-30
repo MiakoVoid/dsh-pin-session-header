@@ -163,7 +163,7 @@ const sessionList = {
     p2: makeSummary('p2', NOW - 3 * DAY),
     pold: makeSummary('pold', NOW - 9 * DAY),
     old: makeSummary('old', NOW - 8 * DAY),
-    s1: makeSummary('s1', NOW - 10 * 60 * 1000),
+    s1: makeSummary('s1', NOW - 10 * 60 * 1000, { retainedBy: { mainView: 1 } }),
     s2: makeSummary('s2', NOW - 2 * 60 * 60 * 1000),
     s3: makeSummary('s3', NOW - 3 * DAY),
     s4: makeSummary('s4', NOW - 4 * DAY),
@@ -214,11 +214,16 @@ const rowsFound = findRowElements(section).map(element => mod.__test.RecentRow(e
 assert.equal(rowsFound.length, 6)
 assert.equal(rowsFound[0].props['data-dsh-recent-session'], 'p1')
 assert.equal(rowsFound[1].props['data-dsh-recent-session'], 's1')
+assert.equal(rowsFound[0].props['data-selected'], undefined)
+assert.equal(rowsFound[1].props['data-selected'], 'true')
 assert.equal(rowsFound.length, 6)
 assert.ok(!rowsFound.some(row => row.props['data-dsh-recent-session'] === 'old'))
 assert.ok(!rowsFound.some(row => row.props['data-dsh-recent-session'] === 'pold'))
 assert.equal(findByClass(rowsFound[0], 'dsh-recent-time').children[0], 'timeDays')
 const pinnedOpen = findButtonByClass(rowsFound[0], 'dsh-recent-row-main')
+const currentOpen = findButtonByClass(rowsFound[1], 'dsh-recent-row-main')
+assert.equal(pinnedOpen.props['aria-current'], undefined)
+assert.equal(currentOpen.props['aria-current'], 'page')
 const pinnedToggle = findButtonByLabel(rowsFound[0], 'unpin')
 const pinnedArchive = findButtonByLabel(rowsFound[0], 'archive')
 const pinnedMore = findButtonByLabel(rowsFound[0], 'more')
