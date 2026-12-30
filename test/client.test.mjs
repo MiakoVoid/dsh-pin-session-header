@@ -436,6 +436,7 @@ const vgroupSection = mod.__test.VirtualGroupsForWorkspace({
   useSessionAccess: () => true,
   useContextMenu,
   openSession: id => { calls.push(['openVGroup', id]) },
+  connectWorkspace: workspaceId => { calls.push(['connectVGroup', workspaceId]); return Promise.resolve('s-new') },
   archiveSession: id => { calls.push(['archiveVGroup', id]) },
   pin: id => { calls.push(['pinVGroup', id]) },
   unpin: id => { calls.push(['unpinVGroup', id]) },
@@ -449,6 +450,25 @@ assert.equal(vgroupHeaderPortal.child.type, 'button')
 assert.equal(vgroupHeaderPortal.child.props.className, 'dsh-vgroup-header-add')
 assert.equal(vgroupHeaderPortal.child.props.title, 'newGroup')
 assert.equal(vgroupHeaderPortal.child.props['aria-label'], 'newGroup')
+const groupNewSessionButton = findButtons(vgroupSection).find(button => button.props.title === 'groupNewSession')
+assert.ok(groupNewSessionButton)
+groupNewSessionButton.props.onClick({ stopPropagation() {} })
+await new Promise(resolve => setTimeout(resolve, 0))
+assert.equal(groupStore.snapshot().w1[0].sessionIds.includes('s-new'), true)
+assert.ok(calls.some(([name, id]) => name === 'openVGroup' && id === 's-new'))
+const blankList = {
+  ...sessionList,
+  byId: { ...sessionList.byId, 's-new': { id: 's-new', title: '', displayTitle: '', blank: true, updatedAt: NOW } },
+}
+const blankGroupRows = mod.__test.groupSessionRows(
+  { ...vgroupWorkspace, sessionIds: ['s1', 's-new'] },
+  blankList,
+  groupStore.snapshot().w1[0],
+  vgroupArchived,
+  ['s3'],
+)
+assert.equal(blankGroupRows[0].summary.id, 's-new')
+assert.equal(blankGroupRows[0].summary.blank, true)
 const vgroupRowElements = findRowElements(vgroupSection)
 assert.equal(vgroupRowElements.length, 2)
 assert.equal(vgroupRowElements[0].props.summary.id, 's3')

@@ -6,6 +6,8 @@ Adds a "最近" (Recent) section above the Workspaces section in the sidebar: pi
 
 Each workspace also supports virtual session groups. A `+` icon in the workspace header's native hover action strip, between More and New session, creates a folder; folder actions add or remove sessions, rename, collapse, and delete the group (sessions are kept). A session belongs to at most one group, grouped sessions are hidden from the workspace's native flat list and shown inside the folder like native session rows, ordered by pinned then updated time. Drag a session onto a folder to move it in (including from another group and from Recent); drag a grouped session onto the workspace header or its native session list to move it out; drag folders to reorder them. Group state is stored by the host plugin under the DSH home directory.
 
+Each folder row also has a new-session button. It creates or reuses a blank session in that folder's workspace, assigns it to the folder, expands the folder, and opens it, showing a native-style "新会话" row inside the group.
+
 ## Install
 
 Install as a DSH bundle; no build step or runtime dependency is required. Either add the repository with `dsh plugin add https://github.com/MiakoVoid/dsh-pin-session-header`, or download a release tarball and install it as a local bundle. Restart DSH after installation.

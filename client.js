@@ -37,6 +37,9 @@ window.__ModuleLoader__.load({
       timeYears: '{n}年',
       newGroup: '新建分组',
       groupNamePlaceholder: '分组名称',
+      newSessionLabel: '新会话',
+      groupNewSession: '在分组中新开会话',
+      groupNewSessionFailed: '新建会话失败，请稍后重试',
       addSessions: '添加或移除会话',
       renameGroup: '重命名分组',
       deleteGroup: '删除分组',
@@ -66,6 +69,9 @@ window.__ModuleLoader__.load({
       timeYears: '{n}y',
       newGroup: 'New group',
       groupNamePlaceholder: 'Group name',
+      newSessionLabel: 'New session',
+      groupNewSession: 'New session in this group',
+      groupNewSessionFailed: 'Could not start a new session. Try again later.',
       addSessions: 'Add or remove sessions',
       renameGroup: 'Rename group',
       deleteGroup: 'Delete group',
@@ -142,6 +148,7 @@ window.__ModuleLoader__.load({
 .dsh-vgroup-icon-button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:-4px;padding:0;border:0;border-radius:var(--dsw-radius-xs,6px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .dsh-vgroup-icon-button:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);outline:none}
 @media (hover:hover){.dsh-vgroup-icon-button:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}}
+.dsh-vgroup-icon-button:disabled{opacity:.45;cursor:default}
 .dsh-vgroup-icon-button svg{display:block;flex:none}
 .dsh-vgroup-input{flex:1;min-width:0;height:24px;margin-left:4px;padding:0 6px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-xs,6px);background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-label-primary);font:inherit;outline:none;box-sizing:border-box}
 .dsh-vgroup-input:focus{border-color:var(--dsw-alias-label-tertiary)}
@@ -486,9 +493,9 @@ window.__ModuleLoader__.load({
 
     function RecentRow(props) {
       const { summary, pinned, selected, openSession, onTogglePin, onArchive, t, useSessionAccess, useContextMenu, useSessionStatus, now } = props
-      const title = sessionTitle(summary)
-      const allowedPin = useSessionAccess(summary.id, pinned ? 'workspace/unpinSession' : 'workspace/pinSession')
-      const allowedArchive = useSessionAccess(summary.id, 'workspace/archiveSession')
+      const title = summary.blank ? t('newSessionLabel') : sessionTitle(summary)
+      const allowedPin = !summary.blank && useSessionAccess(summary.id, pinned ? 'workspace/unpinSession' : 'workspace/pinSession')
+      const allowedArchive = !summary.blank && useSessionAccess(summary.id, 'workspace/archiveSession')
       const label = t(pinned ? 'unpin' : 'pin')
       const archiveLabel = t('archive')
       const moreLabel = t('more')
@@ -568,7 +575,7 @@ window.__ModuleLoader__.load({
           'aria-hidden': 'true',
         })),
       h('span', { className: 'dsh-recent-title' }, title)),
-      h('span', { className: 'dsh-recent-resting' },
+      !summary.blank && h('span', { className: 'dsh-recent-resting' },
         pinned && h('span', {
           className: 'dsh-recent-pin-indicator',
           role: 'img',
@@ -576,7 +583,7 @@ window.__ModuleLoader__.load({
           title: pinIndicatorLabel,
         }, h(PinIcon, { filled: true, size: 14 })),
         h('span', { className: 'dsh-recent-time' }, time)),
-      h('span', { className: 'dsh-recent-actions' },
+      !summary.blank && h('span', { className: 'dsh-recent-actions' },
         allowedArchive && h('button', {
           type: 'button',
           className: 'dsh-recent-icon-button',
@@ -701,6 +708,17 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M2 8H14', stroke: 'currentColor', vectorEffect: 'non-scaling-stroke' }))
     }
 
+    function NewChatIcon(props) {
+      const size = props.size || 14
+      return h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', strokeWidth: 1, 'aria-hidden': true },
+        h('path', {
+          d: 'M2.37091 11.2501C1.58745 9.89288 1.32067 8.29835 1.61969 6.76006C1.91872 5.22177 2.76342 3.8433 3.99826 2.87846C5.2331 1.91362 6.77494 1.42737 8.33988 1.50925C9.90482 1.59113 11.3875 2.23562 12.5149 3.32406C13.6425 4.41269 14.3387 5.87206 14.4754 7.4334C14.612 8.99474 14.18 10.5529 13.2587 11.8209C12.3375 13.0888 10.9891 13.9813 9.46194 14.3337C8.18691 14.628 6.85895 14.5294 5.64989 14.0605C5.1712 13.8748 4.76962 13.4932 4.26534 13.3967C3.67413 13.2835 2.95257 13.5598 2.03794 14.3337',
+          stroke: 'currentColor', vectorEffect: 'non-scaling-stroke',
+        }),
+        h('path', { d: 'M8 5V11', stroke: 'currentColor', vectorEffect: 'non-scaling-stroke' }),
+        h('path', { d: 'M5 8H11', stroke: 'currentColor', vectorEffect: 'non-scaling-stroke' }))
+    }
+
     function EditIcon(props) {
       const size = props.size || 14
       return h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', strokeWidth: 1, 'aria-hidden': true },
@@ -738,6 +756,9 @@ window.__ModuleLoader__.load({
       const pinOrder = new Map((pinnedIds || []).map((id, index) => [id, index]))
       const ids = (group.sessionIds || []).filter(id => members.has(id))
       const ordered = ids.slice().sort((a, b) => {
+        const aBlank = !!(byId[a] && byId[a].blank)
+        const bBlank = !!(byId[b] && byId[b].blank)
+        if (aBlank !== bBlank) return aBlank ? -1 : 1
         const aPinned = pinned.has(a)
         const bPinned = pinned.has(b)
         if (aPinned && bPinned) return (pinOrder.get(a) || 0) - (pinOrder.get(b) || 0)
@@ -748,7 +769,7 @@ window.__ModuleLoader__.load({
       const rows = []
       for (const id of ordered) {
         const summary = byId[id]
-        if (!summary || summary.blank || archived.has(id)) continue
+        if (!summary || archived.has(id)) continue
         rows.push({ summary, pinned: pinned.has(id) })
       }
       return rows
@@ -812,7 +833,7 @@ window.__ModuleLoader__.load({
 
     /** One workspace's virtual groups and the sessions assigned to them. */
     function VirtualGroupsForWorkspace(props) {
-      const { workspaceId, groupStore, useWorkspaces, useSessions, useSessionStatus, useSessionAccess, useContextMenu, openSession, archiveSession, pin, unpin, t, now } = props
+      const { workspaceId, groupStore, useWorkspaces, useSessions, useSessionStatus, useSessionAccess, useContextMenu, openSession, connectWorkspace, archiveSession, pin, unpin, t, now } = props
       const [groupState, setGroupState] = React.useState(() => groupStore.snapshot())
       React.useEffect(() => groupStore.subscribe(() => setGroupState(groupStore.snapshot())), [groupStore])
       const workspaceSnapshot = useWorkspaces(snapshot => snapshot)
@@ -827,9 +848,34 @@ window.__ModuleLoader__.load({
       const [pickerGroupId, setPickerGroupId] = React.useState(null)
       const [dragOverGroupId, setDragOverGroupId] = React.useState(null)
       const [groupDrop, setGroupDrop] = React.useState(null)
+      const [startingGroupId, setStartingGroupId] = React.useState(null)
+      const [startError, setStartError] = React.useState(null)
+      const startErrorTimer = React.useRef(null)
+      React.useEffect(() => () => {
+        if (startErrorTimer.current) clearTimeout(startErrorTimer.current)
+      }, [])
       const actions = useSessionActions({ archiveSession, pin, unpin })
       const currentId = currentSessionId(list)
       const choices = selectWorkspaceSessions(workspace, list, archived)
+      const startSessionInGroup = (group) => {
+        if (startingGroupId || typeof connectWorkspace !== 'function') return
+        setStartingGroupId(group.id)
+        if (startErrorTimer.current) clearTimeout(startErrorTimer.current)
+        setStartError(null)
+        Promise.resolve()
+          .then(() => connectWorkspace(workspaceId))
+          .then(sessionId => {
+            if (!sessionId) return
+            groupStore.assignSession(workspaceId, group.id, sessionId, true)
+            if (group.collapsed) groupStore.toggleGroup(workspaceId, group.id)
+            if (typeof openSession === 'function') openSession(sessionId)
+          })
+          .catch(() => {
+            setStartError('groupNewSessionFailed')
+            startErrorTimer.current = setTimeout(() => setStartError(null), 3000)
+          })
+          .then(() => { setStartingGroupId(null) })
+      }
       const startNew = () => {
         setPickerGroupId(null)
         setEditing({ kind: 'new' })
@@ -979,6 +1025,22 @@ window.__ModuleLoader__.load({
               h('button', {
                 type: 'button',
                 className: 'dsh-vgroup-icon-button',
+                draggable: false,
+                disabled: startingGroupId === group.id,
+                'aria-label': t('groupNewSession'),
+                title: t('groupNewSession'),
+                onClick: (event) => {
+                  if (event && event.stopPropagation) event.stopPropagation()
+                  startSessionInGroup(group)
+                },
+                onDragStart: (event) => {
+                  if (event && event.preventDefault) event.preventDefault()
+                  if (event && event.stopPropagation) event.stopPropagation()
+                },
+              }, h(NewChatIcon, { size: 14 })),
+              h('button', {
+                type: 'button',
+                className: 'dsh-vgroup-icon-button',
                 'aria-label': t('addSessions'),
                 title: t('addSessions'),
                 onClick: (event) => {
@@ -1067,7 +1129,7 @@ window.__ModuleLoader__.load({
       return h(React.Fragment, null,
         h('style', null, VIRTUAL_CSS),
         h('div', { className: 'dsh-vgroup-list' }, groupNodes),
-        actions.error && h('span', { className: 'dsh-vgroup-error', role: 'status' }, t(actions.error)),
+        (actions.error || startError) && h('span', { className: 'dsh-vgroup-error', role: 'status' }, t(startError || actions.error)),
         props.headerHost && createPortal(newGroupControl, props.headerHost, `vgroup-header:${workspaceId}`))
     }
 
@@ -1371,6 +1433,7 @@ window.__ModuleLoader__.load({
           inject: () => ({
             groupStore,
             openSession: (sessionId) => { ctx.uiWorkspace.openSession(sessionId) },
+            connectWorkspace: (workspaceId) => ctx.uiWorkspace.connectWorkspace(workspaceId),
             archiveSession: (sessionId) => ctx.uiWorkspace.archiveSession(sessionId),
             pin: (sessionId) => callPin('pinSession', sessionId),
             unpin: (sessionId) => callPin('unpinSession', sessionId),
