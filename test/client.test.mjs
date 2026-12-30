@@ -479,6 +479,16 @@ const vgroupRenderedRow = mod.__test.RecentRow(vgroupRowElements[0].props)
 assert.equal(findButtonByLabel(vgroupRenderedRow, 'unpin').props['aria-pressed'], true)
 const vgroupRenderedPlainRow = mod.__test.RecentRow(vgroupRowElements[1].props)
 assert.equal(findButtonByLabel(vgroupRenderedPlainRow, 'pin').props['aria-pressed'], false)
+let blankAccessCalls = 0
+const vgroupRenderedBlankRow = mod.__test.RecentRow({
+  ...vgroupRowElements[1].props,
+  summary: blankList.byId['s-new'],
+  useSessionAccess: () => { blankAccessCalls += 1; return true },
+})
+assert.equal(blankAccessCalls, 2)
+assert.equal(findButtonByLabel(vgroupRenderedBlankRow, 'pin'), undefined)
+assert.equal(findButtonByLabel(vgroupRenderedBlankRow, 'archive'), undefined)
+assert.equal(findButtonByLabel(vgroupRenderedBlankRow, 'more'), undefined)
 
 const fakeHeader = {
   getAttribute(name) { return name === 'data-row-key' ? 'workspace:w1' : name === 'aria-expanded' ? 'true' : null },

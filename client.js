@@ -494,8 +494,10 @@ window.__ModuleLoader__.load({
     function RecentRow(props) {
       const { summary, pinned, selected, openSession, onTogglePin, onArchive, t, useSessionAccess, useContextMenu, useSessionStatus, now } = props
       const title = summary.blank ? t('newSessionLabel') : sessionTitle(summary)
-      const allowedPin = !summary.blank && useSessionAccess(summary.id, pinned ? 'workspace/unpinSession' : 'workspace/pinSession')
-      const allowedArchive = !summary.blank && useSessionAccess(summary.id, 'workspace/archiveSession')
+      const canPin = useSessionAccess(summary.id, pinned ? 'workspace/unpinSession' : 'workspace/pinSession')
+      const canArchive = useSessionAccess(summary.id, 'workspace/archiveSession')
+      const allowedPin = !summary.blank && canPin
+      const allowedArchive = !summary.blank && canArchive
       const label = t(pinned ? 'unpin' : 'pin')
       const archiveLabel = t('archive')
       const moreLabel = t('more')
