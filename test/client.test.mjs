@@ -229,6 +229,14 @@ const pinnedArchive = findButtonByLabel(rowsFound[0], 'archive')
 const pinnedMore = findButtonByLabel(rowsFound[0], 'more')
 const unpinnedToggle = findButtonByLabel(rowsFound[1], 'pin')
 assert.equal(pinnedToggle.props['aria-pressed'], true)
+const nativeRow = rowsFound[0]
+assert.equal(nativeRow.children[0].props.className, 'dsh-recent-row-main')
+assert.equal(nativeRow.children[1].props.className, 'dsh-recent-resting')
+assert.equal(nativeRow.children[2].props.className, 'dsh-recent-actions')
+assert.ok(findByClass(nativeRow.children[0], 'dsh-recent-slot'))
+assert.equal(findButtonByClass(nativeRow.children[0], 'dsh-recent-icon-button'), undefined)
+assert.ok(source.includes('.dsh-recent-actions{flex:none;display:none;align-items:center;gap:12px;height:20px;margin-left:1px}'))
+assert.ok(source.includes('width:24px;height:24px;margin:-4px'))
 assert.equal(pinnedToggle.props['aria-label'], 'unpin')
 assert.equal(unpinnedToggle.props['aria-pressed'], false)
 assert.equal(unpinnedToggle.props['aria-label'], 'pin')
@@ -236,7 +244,7 @@ assert.equal(JSON.stringify(menuTargets[0]), JSON.stringify({
   kind: 'session',
   value: { sessionId: 'p1', displayTitle: 'Title p1' },
 }))
-pinnedOpen.props.onClick()
+nativeRow.props.onClick()
 assert.equal(JSON.stringify(calls.splice(0)), JSON.stringify([['open', 'p1']]))
 pinnedToggle.props.onClick()
 assert.equal(JSON.stringify(calls.splice(0)), JSON.stringify([['unpin', 'p1']]))

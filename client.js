@@ -61,21 +61,32 @@ window.__ModuleLoader__.load({
 .dsh-recent-section{flex:none;display:flex;flex-direction:column;padding-bottom:0;box-sizing:border-box}
 .dsh-recent-heading{position:relative;left:-1px;display:flex;align-items:center;height:36px;margin:0;padding:0 0 0 var(--dsh-sidebar-row-padding,8px);color:var(--dsw-alias-label-tertiary);font:inherit;font-size:inherit;font-weight:inherit;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
 .dsh-recent-list{display:flex;flex-direction:column;gap:2px}
-.dsh-recent-row{display:flex;align-items:center;gap:2px;width:100%;height:32px;margin:0;padding:0 4px 0 0;border-radius:var(--dsw-radius-md);box-sizing:border-box;color:var(--dsw-alias-label-primary)}
-.dsh-recent-row-main{display:flex;flex:1;min-width:0;align-items:center;height:32px;margin:0;padding:0 4px 0 var(--dsh-sidebar-row-padding,8px);border:0;border-radius:var(--dsw-radius-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;box-sizing:border-box}
+.dsh-recent-row{display:flex;align-items:center;gap:0;width:100%;height:32px;margin:0;padding:0 8px;padding-inline-start:calc(var(--dsh-sidebar-row-padding,8px) - var(--dsh-sidebar-paint-inset,0px));border-inline:var(--dsh-sidebar-paint-inset,0px) solid transparent;border-radius:var(--dsw-radius-md);background-clip:padding-box;box-sizing:border-box;color:var(--dsw-alias-label-primary);cursor:pointer;user-select:none}
+.dsh-recent-row-main{display:flex;flex:1;min-width:0;align-items:center;height:100%;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;box-sizing:border-box}
 .dsh-recent-row-main:focus-visible{outline:none}
+.dsh-recent-slot{flex:none;width:16px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}
+.dsh-recent-dot{position:relative;display:inline-block;flex:none;width:10px;height:10px;color:var(--dsw-alias-state-idle-primary)}
+.dsh-recent-dot::after{content:'';position:absolute;inset:20%;border-radius:50%;background:currentColor}
+.dsh-recent-dot[data-state='done']{color:var(--dsw-alias-state-success-primary)}
+.dsh-recent-dot[data-state='warning']{color:var(--dsw-alias-state-warn-primary)}
+.dsh-recent-dot[data-state='error']{color:var(--dsw-alias-state-error-primary)}
+.dsh-recent-dot[data-state='ongoing']{width:14px;height:14px;color:var(--dsw-alias-label-tertiary)}
+.dsh-recent-dot[data-state='ongoing']::after{inset:2px;border:2px solid currentColor;border-radius:50%;background:transparent;opacity:.25}
+.dsh-recent-dot[data-state='ongoing']::before{content:'';position:absolute;z-index:1;inset:2px;border:2px solid transparent;border-top-color:currentColor;border-radius:50%;animation:dsh-recent-spin 1.5s linear infinite}
+@keyframes dsh-recent-spin{to{transform:rotate(360deg)}}
+.dsh-recent-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 12px 0 var(--dsh-sidebar-label-gap,4px)}
+.dsh-recent-row:hover .dsh-recent-title,.dsh-recent-row:focus-within .dsh-recent-title,.dsh-recent-row[data-selected='true'] .dsh-recent-title{text-overflow:clip}
+.dsh-recent-resting{flex:none;display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.dsh-recent-pin-indicator{display:inline-flex;flex:none;align-items:center;justify-content:center;width:16px;height:20px;margin-left:0;color:var(--dsw-alias-label-caption)}
+.dsh-recent-time{flex:none;white-space:nowrap}
+.dsh-recent-actions{flex:none;display:none;align-items:center;gap:12px;height:20px;margin-left:1px}
 .dsh-recent-row:focus-within{background:var(--dsw-alias-interactive-bg-hover)}
 .dsh-recent-row[data-selected='true']{background:var(--dsw-alias-interactive-bg-hover)}
 @media (hover:hover){.dsh-recent-row:hover{background:var(--dsw-alias-interactive-bg-hover)}}
-.dsh-recent-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-recent-resting{flex:none;display:inline-flex;align-items:center;gap:6px;margin-left:8px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
-.dsh-recent-pin-indicator{display:inline-flex;align-items:center;color:var(--dsw-alias-label-caption)}
-.dsh-recent-time{flex:none;white-space:nowrap}
-.dsh-recent-actions{display:none;flex:none;align-items:center;gap:0}
 .dsh-recent-row:hover .dsh-recent-resting,.dsh-recent-row:focus-within .dsh-recent-resting,.dsh-recent-row[data-selected='true'] .dsh-recent-resting{display:none}
 .dsh-recent-row:hover .dsh-recent-actions,.dsh-recent-row:focus-within .dsh-recent-actions,.dsh-recent-row[data-selected='true'] .dsh-recent-actions{display:inline-flex}
 @media (hover:none){.dsh-recent-actions{display:inline-flex}.dsh-recent-resting{display:none}}
-.dsh-recent-icon-button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:var(--dsw-radius-xs,6px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
+.dsh-recent-icon-button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:-4px;padding:0;border:0;border-radius:var(--dsw-radius-xs,6px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .dsh-recent-icon-button[data-pinned='true']{color:var(--dsw-alias-label-primary)}
 .dsh-recent-icon-button:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);outline:none}
 @media (hover:hover){.dsh-recent-icon-button:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}}
@@ -236,7 +247,7 @@ window.__ModuleLoader__.load({
     }
 
     function RecentRow(props) {
-      const { summary, pinned, selected, openSession, onTogglePin, onArchive, t, useSessionAccess, useContextMenu, now } = props
+      const { summary, pinned, selected, openSession, onTogglePin, onArchive, t, useSessionAccess, useContextMenu, useSessionStatus, now } = props
       const title = sessionTitle(summary)
       const allowedPin = useSessionAccess(summary.id, pinned ? 'workspace/unpinSession' : 'workspace/pinSession')
       const allowedArchive = useSessionAccess(summary.id, 'workspace/archiveSession')
@@ -245,6 +256,13 @@ window.__ModuleLoader__.load({
       const moreLabel = t('more')
       const pinIndicatorLabel = t('pinnedIndicator')
       const time = timeLabel(summary.updatedAt, now, t)
+      const status = typeof useSessionStatus === 'function' ? useSessionStatus(map => map.get(summary.id)) : undefined
+      const running = status ? status.running === true : summary.running === true
+      const dotState = status && status.completionUnread
+        ? (status.completionFailed ? 'error' : 'done')
+        : status && status.pendingInteraction
+          ? 'warning'
+          : running ? 'ongoing' : null
       const menu = typeof useContextMenu === 'function' ? useContextMenu() : null
       const target = { kind: 'session', value: { sessionId: summary.id, displayTitle: title } }
       const menuProps = menu
@@ -281,15 +299,21 @@ window.__ModuleLoader__.load({
         'data-pinned': pinned ? 'true' : undefined,
         'data-selected': selected ? 'true' : undefined,
         ...menuProps,
+        onClick: () => { openSession(summary.id) },
       },
       h('button', {
         type: 'button',
         className: 'dsh-recent-row-main',
         title,
         'aria-current': selected ? 'page' : undefined,
-        onClick: () => { openSession(summary.id) },
       },
-      h('span', { className: 'dsh-recent-title' }, title),
+      h('span', { className: 'dsh-recent-slot' },
+        dotState && h('span', {
+          className: 'dsh-recent-dot',
+          'data-state': dotState,
+          'aria-hidden': 'true',
+        })),
+      h('span', { className: 'dsh-recent-title' }, title)),
       h('span', { className: 'dsh-recent-resting' },
         pinned && h('span', {
           className: 'dsh-recent-pin-indicator',
@@ -297,7 +321,7 @@ window.__ModuleLoader__.load({
           'aria-label': pinIndicatorLabel,
           title: pinIndicatorLabel,
         }, h(PinIcon, { filled: true, size: 14 })),
-        h('span', { className: 'dsh-recent-time' }, time))),
+        h('span', { className: 'dsh-recent-time' }, time)),
       h('span', { className: 'dsh-recent-actions' },
         allowedArchive && h('button', {
           type: 'button',
@@ -381,6 +405,7 @@ window.__ModuleLoader__.load({
           now,
           useSessionAccess: props.useSessionAccess,
           useContextMenu: props.useContextMenu,
+          useSessionStatus: props.useSessionStatus,
         }))),
         error && h('span', { className: 'dsh-recent-error', role: 'status' }, t(error)))
     }
