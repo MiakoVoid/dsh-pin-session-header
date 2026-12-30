@@ -10,8 +10,12 @@ window.__ModuleLoader__.load({
     const WEEK_MS = 7 * 24 * 60 * 60 * 1000
     const RECENT_HOST_ATTR = 'data-dsh-recent-host'
     const VIRTUAL_HOST_ATTR = 'data-dsh-vgroup-host'
+    const SESSION_DRAG_MIME = 'application/x-dsh-session'
+    const GROUP_DRAG_MIME = 'application/x-dsh-vgroup'
     const GROUPS_ROUTE = '/__dsh-pin-session-header/groups'
     const GROUP_NAME_LIMIT = 40
+    let activeSessionDrag = null
+    let activeGroupDrag = null
     const zh = {
       pin: '置顶会话',
       unpin: '取消置顶',
@@ -141,8 +145,8 @@ window.__ModuleLoader__.load({
 .dsh-vgroup-icon-button svg{display:block;flex:none}
 .dsh-vgroup-input{flex:1;min-width:0;height:24px;margin-left:4px;padding:0 6px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-xs,6px);background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-label-primary);font:inherit;outline:none;box-sizing:border-box}
 .dsh-vgroup-input:focus{border-color:var(--dsw-alias-label-tertiary)}
-.dsh-vgroup-header-slot{display:inline-flex;flex:none;align-items:center;min-width:0;margin-left:4px}
-.dsh-vgroup-header-add{display:inline-flex;flex:none;align-items:center;gap:4px;max-width:100%;height:24px;margin:0;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;box-sizing:border-box}
+.dsh-vgroup-header-slot{display:inline-flex;flex:none;align-items:center;min-width:0}
+.dsh-vgroup-header-add{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:-4px;padding:0;border:0;border-radius:var(--dsw-radius-xs,6px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .dsh-vgroup-header-add:hover,.dsh-vgroup-header-add:focus-visible{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);outline:none}
 .dsh-vgroup-header-input{flex:none;width:88px;height:22px;margin:0;padding:0 4px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-xs,6px);background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none;box-sizing:border-box}
 .dsh-vgroup-header-input:focus{border-color:var(--dsw-alias-label-tertiary)}
@@ -157,6 +161,11 @@ window.__ModuleLoader__.load({
 .dsh-vgroup-pick[aria-checked='true'] .dsh-vgroup-check{background:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base,#fff)}
 .dsh-vgroup-pick-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-vgroup-error{padding:2px 8px 0 calc(var(--dsh-sidebar-row-padding,8px) + 8px);color:var(--dsw-alias-label-caption);font-size:12px;line-height:1.4}
+.dsh-vgroup-folder.dsh-vgroup-drop{background:var(--dsw-alias-interactive-bg-hover);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2,var(--dsw-alias-border-l3,transparent))}
+.dsh-vgroup-folder.dsh-vgroup-drop-before{box-shadow:inset 0 2px 0 0 var(--dsw-alias-label-tertiary)}
+.dsh-vgroup-folder.dsh-vgroup-drop-after{box-shadow:inset 0 -2px 0 0 var(--dsw-alias-label-tertiary)}
+[data-sidebar-list-area] [role="tree"] [data-row-key^="workspace:"][data-dsh-vgroup-dropout]{background:var(--dsw-alias-interactive-bg-hover);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2,var(--dsw-alias-border-l3,transparent))}
+[data-sidebar-list-area] [role="tree"] [data-row-key^="workspace:"]:has(.dsh-vgroup-header-input) > span:last-child{display:inline-flex}
 [data-sidebar-list-area] [role="tree"] [data-row-key^="session:"][data-dsh-vgroup-hidden]{display:none!important}
 `
 
@@ -286,6 +295,31 @@ window.__ModuleLoader__.load({
             }
             return group
           }))
+        },
+        removeSession(workspaceId, sessionId) {
+          mutate(workspaceId, current => {
+            let changed = false
+            const next = current.map(group => {
+              if (!group.sessionIds.includes(sessionId)) return group
+              changed = true
+              return { ...group, sessionIds: group.sessionIds.filter(id => id !== sessionId) }
+            })
+            return changed ? next : current
+          })
+        },
+        moveGroup(workspaceId, sourceId, targetId, after) {
+          mutate(workspaceId, current => {
+            if (sourceId === targetId) return current
+            const sourceIndex = current.findIndex(group => group.id === sourceId)
+            const targetIndex = current.findIndex(group => group.id === targetId)
+            if (sourceIndex < 0 || targetIndex < 0) return current
+            const source = current[sourceIndex]
+            const rest = current.filter(group => group.id !== sourceId)
+            let index = rest.findIndex(group => group.id === targetId)
+            if (index < 0) return current
+            if (after) index += 1
+            return [...rest.slice(0, index), source, ...rest.slice(index)]
+          })
         },
       }
     }
@@ -502,6 +536,22 @@ window.__ModuleLoader__.load({
         'data-dsh-recent-session': summary.id,
         'data-pinned': pinned ? 'true' : undefined,
         'data-selected': selected ? 'true' : undefined,
+        draggable: props.draggable !== false,
+        onDragStart: (event) => {
+          const dt = event && event.dataTransfer
+          if (dt) {
+            try {
+              dt.setData(SESSION_DRAG_MIME, summary.id)
+              dt.setData('text/plain', summary.id)
+              dt.effectAllowed = 'copyMove'
+            } catch (error) {}
+          }
+          activeSessionDrag = null
+          if (typeof props.onDragStart === 'function') props.onDragStart(event, summary.id)
+        },
+        onDragEnd: (event) => {
+          if (typeof props.onDragEnd === 'function') props.onDragEnd(event, summary.id)
+        },
         ...menuProps,
         onClick: () => { openSession(summary.id) },
       },
@@ -685,8 +735,16 @@ window.__ModuleLoader__.load({
       const byId = list && list.byId ? list.byId : {}
       const members = new Set(workspace && Array.isArray(workspace.sessionIds) ? workspace.sessionIds : [])
       const pinned = new Set(pinnedIds || [])
+      const pinOrder = new Map((pinnedIds || []).map((id, index) => [id, index]))
       const ids = (group.sessionIds || []).filter(id => members.has(id))
-      const ordered = ids.filter(id => pinned.has(id)).concat(ids.filter(id => !pinned.has(id)))
+      const ordered = ids.slice().sort((a, b) => {
+        const aPinned = pinned.has(a)
+        const bPinned = pinned.has(b)
+        if (aPinned && bPinned) return (pinOrder.get(a) || 0) - (pinOrder.get(b) || 0)
+        if (aPinned) return -1
+        if (bPinned) return 1
+        return (Number(byId[b] && byId[b].updatedAt) || 0) - (Number(byId[a] && byId[a].updatedAt) || 0)
+      })
       const rows = []
       for (const id of ordered) {
         const summary = byId[id]
@@ -694,6 +752,25 @@ window.__ModuleLoader__.load({
         rows.push({ summary, pinned: pinned.has(id) })
       }
       return rows
+    }
+
+    function dragTypesOf(event) {
+      const dt = event && event.dataTransfer
+      if (!dt || !dt.types) return []
+      try {
+        return Array.from(dt.types)
+      } catch (error) {
+        return []
+      }
+    }
+
+    function sessionIdFromTransfer(dt) {
+      if (!dt) return ''
+      try {
+        return dt.getData(SESSION_DRAG_MIME) || dt.getData('text/plain') || ''
+      } catch (error) {
+        return ''
+      }
     }
 
     function useSessionActions(options) {
@@ -748,6 +825,8 @@ window.__ModuleLoader__.load({
       const [editing, setEditing] = React.useState(null)
       const [draft, setDraft] = React.useState('')
       const [pickerGroupId, setPickerGroupId] = React.useState(null)
+      const [dragOverGroupId, setDragOverGroupId] = React.useState(null)
+      const [groupDrop, setGroupDrop] = React.useState(null)
       const actions = useSessionActions({ archiveSession, pin, unpin })
       const currentId = currentSessionId(list)
       const choices = selectWorkspaceSessions(workspace, list, archived)
@@ -806,10 +885,95 @@ window.__ModuleLoader__.load({
         const folder = h('span', { className: 'dsh-vgroup-folder-icon' }, h(FolderIcon, { open: !group.collapsed }))
         const toggleNode = isEditing
           ? h('span', { className: 'dsh-vgroup-toggle' }, chevron, folder, h('input', inputProps(t('renameGroup'))))
-          : h('button', { type: 'button', className: 'dsh-vgroup-toggle', 'aria-expanded': !group.collapsed, onClick: toggle },
+          : h('button', { type: 'button', className: 'dsh-vgroup-toggle', draggable: true, 'aria-expanded': !group.collapsed, onClick: toggle },
             chevron, folder, h('span', { className: 'dsh-vgroup-name' }, group.name))
+        const folderClass = 'dsh-vgroup-folder'
+          + (dragOverGroupId === group.id ? ' dsh-vgroup-drop' : '')
+          + (groupDrop && groupDrop.groupId === group.id ? ` dsh-vgroup-drop-${groupDrop.half}` : '')
+        const folderProps = {
+          className: folderClass,
+          draggable: !isEditing,
+          onDragStart: (event) => {
+            if (event.target && event.target.closest && event.target.closest('button.dsh-vgroup-icon-button, input')) {
+              if (event.preventDefault) event.preventDefault()
+              return
+            }
+            const dt = event && event.dataTransfer
+            if (dt) {
+              try {
+                dt.setData(GROUP_DRAG_MIME, group.id)
+                dt.effectAllowed = 'move'
+              } catch (error) {}
+            }
+            activeGroupDrag = { workspaceId, groupId: group.id }
+            if (event.stopPropagation) event.stopPropagation()
+          },
+          onDragEnd: () => {
+            if (activeGroupDrag && activeGroupDrag.workspaceId === workspaceId && activeGroupDrag.groupId === group.id) {
+              activeGroupDrag = null
+            }
+            setGroupDrop(null)
+          },
+          onDragOver: (event) => {
+            const types = dragTypesOf(event)
+            if (types.includes(GROUP_DRAG_MIME)) {
+              const drag = activeGroupDrag
+              if (!drag || drag.workspaceId !== workspaceId || drag.groupId === group.id) return
+              if (event.preventDefault) event.preventDefault()
+              if (event.stopPropagation) event.stopPropagation()
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+              const rect = event.currentTarget && event.currentTarget.getBoundingClientRect
+                ? event.currentTarget.getBoundingClientRect()
+                : { top: 0, height: 0 }
+              const half = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+              setGroupDrop(previous => previous && previous.groupId === group.id && previous.half === half
+                ? previous
+                : { groupId: group.id, half })
+              return
+            }
+            if (types.includes(SESSION_DRAG_MIME)) {
+              if (event.preventDefault) event.preventDefault()
+              if (event.stopPropagation) event.stopPropagation()
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+              setDragOverGroupId(previous => previous === group.id ? previous : group.id)
+            }
+          },
+          onDragLeave: (event) => {
+            if (event.relatedTarget && event.currentTarget && event.currentTarget.contains
+              && event.currentTarget.contains(event.relatedTarget)) return
+            setDragOverGroupId(previous => previous === group.id ? null : previous)
+            setGroupDrop(previous => previous && previous.groupId === group.id ? null : previous)
+          },
+          onDrop: (event) => {
+            const types = dragTypesOf(event)
+            if (types.includes(GROUP_DRAG_MIME)) {
+              const drag = activeGroupDrag
+              if (!drag || drag.workspaceId !== workspaceId || drag.groupId === group.id) return
+              if (event.preventDefault) event.preventDefault()
+              if (event.stopPropagation) event.stopPropagation()
+              const rect = event.currentTarget && event.currentTarget.getBoundingClientRect
+                ? event.currentTarget.getBoundingClientRect()
+                : { top: 0, height: 0 }
+              const half = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+              groupStore.moveGroup(workspaceId, drag.groupId, group.id, half === 'after')
+              activeGroupDrag = null
+              setGroupDrop(null)
+              return
+            }
+            const sessionId = sessionIdFromTransfer(event && event.dataTransfer)
+            if (!sessionId) return
+            if (event.preventDefault) event.preventDefault()
+            if (event.stopPropagation) event.stopPropagation()
+            setDragOverGroupId(null)
+            if (!choices.some(choice => choice.summary.id === sessionId)) return
+            if (!group.sessionIds.includes(sessionId)) {
+              groupStore.assignSession(workspaceId, group.id, sessionId, true)
+            }
+            if (group.collapsed) groupStore.toggleGroup(workspaceId, group.id)
+          },
+        }
         return h('div', { key: group.id, className: 'dsh-vgroup', 'data-dsh-vgroup': group.id },
-          h('div', { className: 'dsh-vgroup-folder' },
+          h('div', folderProps,
             toggleNode,
             !isEditing && h('span', { className: 'dsh-vgroup-actions' },
               h('button', {
@@ -870,6 +1034,13 @@ window.__ModuleLoader__.load({
               summary,
               pinned,
               selected: summary.id === currentId,
+              onDragStart: () => {
+                activeSessionDrag = { workspaceId, groupId: group.id, sessionId: summary.id }
+              },
+              onDragEnd: () => {
+                if (activeSessionDrag && activeSessionDrag.sessionId === summary.id) activeSessionDrag = null
+                setDragOverGroupId(null)
+              },
               openSession,
               onTogglePin: actions.togglePin,
               onArchive: actions.archive,
@@ -892,7 +1063,7 @@ window.__ModuleLoader__.load({
             if (event && event.stopPropagation) event.stopPropagation()
             startNew()
           },
-        }, h(PlusIcon, { size: 12 }), h('span', null, t('newGroup')))
+        }, h(PlusIcon, { size: 14 }))
       return h(React.Fragment, null,
         h('style', null, VIRTUAL_CSS),
         h('div', { className: 'dsh-vgroup-list' }, groupNodes),
@@ -912,6 +1083,32 @@ window.__ModuleLoader__.load({
         if (workspaceId && section) targets.push({ workspaceId, section, header })
       }
       return targets
+    }
+
+    function directWorkspaceHeader(section) {
+      if (!section || !section.children) return null
+      for (const child of Array.from(section.children)) {
+        const key = child && child.getAttribute ? child.getAttribute('data-row-key') : ''
+        if (key && key.indexOf('workspace:') === 0) return child
+      }
+      return null
+    }
+
+    function workspaceIdOfSection(section) {
+      const header = directWorkspaceHeader(section)
+      const key = header && header.getAttribute ? String(header.getAttribute('data-row-key') || '') : ''
+      return key.indexOf('workspace:') === 0 ? key.slice('workspace:'.length) : ''
+    }
+
+    function findWorkspaceSectionForNode(node, tree) {
+      let element = node && node.nodeType === 1 ? node : node && node.parentElement ? node.parentElement : null
+      while (element && element !== tree) {
+        const parent = element.parentElement
+        if (!parent) return null
+        if (directWorkspaceHeader(parent)) return parent
+        element = parent
+      }
+      return null
     }
 
     /** Mounts one React portal under every native workspace header. */
@@ -939,15 +1136,20 @@ window.__ModuleLoader__.load({
             if (header.nextSibling !== host) section.insertBefore(host, header.nextSibling)
             host.style.display = header.getAttribute('aria-expanded') === 'false' ? 'none' : ''
             let headerHost = headerEntries.get(workspaceId)
-            if (!headerHost || headerHost.parentElement !== header) {
+            const actions = header.lastElementChild
+            const before = actions && actions.children.length > 1 ? actions.lastElementChild : null
+            if (!headerHost || headerHost.parentElement !== actions
+              || (before && before !== headerHost && headerHost.nextElementSibling !== before)) {
               if (headerHost) headerHost.remove()
               headerHost = document.createElement('div')
               headerHost.className = 'dsh-vgroup-header-slot'
               headerHost.setAttribute('data-dsh-vgroup-header-host', workspaceId)
-              header.appendChild(headerHost)
+              if (actions) {
+                if (before && before.parentElement === actions) actions.insertBefore(headerHost, before)
+                else actions.appendChild(headerHost)
+              }
               headerEntries.set(workspaceId, headerHost)
             }
-            headerHost.style.display = header.getAttribute('aria-expanded') === 'false' ? 'none' : ''
             next.set(workspaceId, { element: host, headerElement: headerHost })
           }
           for (const [workspaceId, host] of Array.from(entries)) {
@@ -982,12 +1184,82 @@ window.__ModuleLoader__.load({
             : list)
         }
         sync()
+        let dropoutHeader = null
+        const clearDropout = () => {
+          if (dropoutHeader) dropoutHeader.removeAttribute('data-dsh-vgroup-dropout')
+          dropoutHeader = null
+        }
+        const onDragOver = (event) => {
+          if (!activeSessionDrag) {
+            clearDropout()
+            return
+          }
+          const types = dragTypesOf(event)
+          if (!types.includes(SESSION_DRAG_MIME)) return
+          const target = event.target
+          if (target && target.closest && target.closest(`[${VIRTUAL_HOST_ATTR}]`)) {
+            clearDropout()
+            return
+          }
+          const tree = document.querySelector('[data-sidebar-list-area] [role="tree"]')
+          const section = tree ? findWorkspaceSectionForNode(target, tree) : null
+          if (!section || workspaceIdOfSection(section) !== activeSessionDrag.workspaceId) {
+            clearDropout()
+            return
+          }
+          if (event.preventDefault) event.preventDefault()
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+          const header = directWorkspaceHeader(section)
+          if (dropoutHeader !== header) {
+            clearDropout()
+            dropoutHeader = header
+            if (header) header.setAttribute('data-dsh-vgroup-dropout', '')
+          }
+        }
+        const onDrop = (event) => {
+          if (!activeSessionDrag) return
+          const types = dragTypesOf(event)
+          if (!types.includes(SESSION_DRAG_MIME)) return
+          const target = event.target
+          if (target && target.closest && target.closest(`[${VIRTUAL_HOST_ATTR}]`)) {
+            clearDropout()
+            return
+          }
+          const tree = document.querySelector('[data-sidebar-list-area] [role="tree"]')
+          const section = tree ? findWorkspaceSectionForNode(target, tree) : null
+          if (!section || workspaceIdOfSection(section) !== activeSessionDrag.workspaceId) {
+            clearDropout()
+            return
+          }
+          const sessionId = sessionIdFromTransfer(event.dataTransfer)
+          if (!sessionId || sessionId !== activeSessionDrag.sessionId) {
+            clearDropout()
+            return
+          }
+          if (event.preventDefault) event.preventDefault()
+          if (event.stopPropagation) event.stopPropagation()
+          clearDropout()
+          groupStore.removeSession(activeSessionDrag.workspaceId, sessionId)
+          activeSessionDrag = null
+        }
+        const onDragEnd = () => {
+          clearDropout()
+        }
+        document.addEventListener('dragover', onDragOver, true)
+        document.addEventListener('drop', onDrop, true)
+        document.addEventListener('dragend', onDragEnd, true)
         const timer = setInterval(sync, 250)
         const unsubscribe = groupStore.subscribe(sync)
         return () => {
           stopped = true
           clearInterval(timer)
           unsubscribe()
+          document.removeEventListener('dragover', onDragOver, true)
+          document.removeEventListener('drop', onDrop, true)
+          document.removeEventListener('dragend', onDragEnd, true)
+          clearDropout()
+          activeGroupDrag = null
+          activeSessionDrag = null
           for (const host of entries.values()) host.remove()
           for (const headerHost of headerEntries.values()) headerHost.remove()
           if (typeof document.querySelectorAll === 'function') {
