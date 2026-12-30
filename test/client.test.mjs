@@ -14,7 +14,7 @@ const React = {
     return { type, props: props || {}, children }
   },
   useState(initial) {
-    return [initial, () => {}]
+    return [typeof initial === 'function' ? initial() : initial, () => {}]
   },
   useRef(initial) {
     return { current: initial }
@@ -300,6 +300,124 @@ const listArea = {
 const doc = { querySelector: selector => selector === '[data-sidebar-list-area]' ? listArea : null }
 assert.equal(mod.__test.findRecentHostTarget(doc), regionArea)
 assert.equal(mod.__test.findRecentHostTarget({ querySelector: () => null }), null)
+
+const normalizedGroups = mod.__test.normalizeGroupState({
+  version: 1,
+  workspaces: {
+    w1: [
+      { id: 'g1', name: '  项目 A  ', collapsed: 1, sessionIds: ['s1', 's1', 3] },
+      { id: 'g1', name: '重复' },
+      { id: '', name: '无效' },
+      { id: 'g2', name: '   ' },
+    ],
+    w2: [{ id: 'g3', name: 'B', collapsed: true, sessionIds: ['s2'] }],
+  },
+})
+assert.equal(JSON.stringify(normalizedGroups), JSON.stringify({
+  w1: [{ id: 'g1', name: '项目 A', collapsed: false, sessionIds: ['s1'] }],
+  w2: [{ id: 'g3', name: 'B', collapsed: true, sessionIds: ['s2'] }],
+}))
+assert.equal(JSON.stringify(mod.__test.normalizeGroupState({ version: 2, workspaces: {} })), '{}')
+
+const groupCalls = []
+const savedGroupBodies = []
+const groupStore = mod.__test.createGroupStore({
+  fetch: async (url, options = {}) => {
+    groupCalls.push([url, options.method || 'GET'])
+    if (options.method === 'POST') {
+      savedGroupBodies.push(JSON.parse(options.body))
+      return { ok: true }
+    }
+    return { ok: true, json: async () => ({ version: 1, workspaces: {} }) }
+  },
+})
+await groupStore.load()
+groupStore.createGroup('w1', '  项目 A  ')
+const firstGroup = groupStore.snapshot().w1[0]
+assert.equal(firstGroup.name, '项目 A')
+assert.equal(firstGroup.collapsed, false)
+assert.equal(JSON.stringify(firstGroup.sessionIds), '[]')
+groupStore.createGroup('w1', '项目 B')
+const secondGroup = groupStore.snapshot().w1[1]
+groupStore.renameGroup('w1', firstGroup.id, '重命名')
+assert.equal(groupStore.snapshot().w1[0].name, '重命名')
+groupStore.assignSession('w1', firstGroup.id, 's1', true)
+groupStore.assignSession('w1', firstGroup.id, 's2', true)
+assert.equal(JSON.stringify(groupStore.snapshot().w1[0].sessionIds), '["s1","s2"]')
+groupStore.assignSession('w1', secondGroup.id, 's1', true)
+assert.equal(JSON.stringify(groupStore.snapshot().w1[0].sessionIds), '["s2"]')
+assert.equal(JSON.stringify(groupStore.snapshot().w1[1].sessionIds), '["s1"]')
+groupStore.assignSession('w1', secondGroup.id, 's1', false)
+assert.equal(JSON.stringify(groupStore.snapshot().w1[1].sessionIds), '[]')
+groupStore.toggleGroup('w1', firstGroup.id)
+assert.equal(groupStore.snapshot().w1[0].collapsed, true)
+groupStore.deleteGroup('w1', secondGroup.id)
+assert.equal(groupStore.snapshot().w1.length, 1)
+await new Promise(resolve => setTimeout(resolve, 0))
+assert.ok(groupCalls.some(([url]) => url === '/__dsh-pin-session-header/groups'))
+assert.equal(savedGroupBodies.length > 0, true)
+const finalSaved = savedGroupBodies[savedGroupBodies.length - 1]
+assert.equal(finalSaved.version, 1)
+assert.equal(finalSaved.workspaces.w1.length, 1)
+assert.equal(finalSaved.workspaces.w1[0].collapsed, true)
+groupStore.toggleGroup('w1', firstGroup.id)
+groupStore.assignSession('w1', firstGroup.id, 's3', true)
+groupStore.assignSession('w1', firstGroup.id, 's1', true)
+
+const vgroupWorkspace = { workspaceId: 'w1', sessionIds: ['s1', 's2', 's3', 'gone'] }
+const vgroupArchived = new Set(['s2'])
+const vgroupChoices = mod.__test.selectWorkspaceSessions(vgroupWorkspace, sessionList, vgroupArchived)
+assert.equal(JSON.stringify(vgroupChoices.map(row => row.summary.id)), JSON.stringify(['s1', 's3']))
+const vgroupRows = mod.__test.groupSessionRows(
+  vgroupWorkspace, sessionList, { id: 'g1', name: 'G', collapsed: false, sessionIds: ['s3', 's2', 's1', 'other'] },
+  vgroupArchived, ['p1', 's3'],
+)
+assert.equal(JSON.stringify(vgroupRows.map(row => [row.summary.id, row.pinned])), JSON.stringify([['s3', true], ['s1', false]]))
+
+const vgroupSection = mod.__test.VirtualGroupsForWorkspace({
+  workspaceId: 'w1',
+  groupStore,
+  useWorkspaces: selector => selector({
+    items: [vgroupWorkspace],
+    pinnedSessionIds: ['s3'],
+    archivedSessionIds: ['s2'],
+  }),
+  useSessions: selector => selector(sessionList),
+  useSessionStatus: selector => selector(new Map()),
+  useSessionAccess: () => true,
+  useContextMenu,
+  openSession: id => { calls.push(['openVGroup', id]) },
+  archiveSession: id => { calls.push(['archiveVGroup', id]) },
+  pin: id => { calls.push(['pinVGroup', id]) },
+  unpin: id => { calls.push(['unpinVGroup', id]) },
+  t: key => key,
+  now: NOW,
+})
+assert.ok(vgroupSection)
+const vgroupRowElements = findRowElements(vgroupSection)
+assert.equal(vgroupRowElements.length, 2)
+assert.equal(vgroupRowElements[0].props.summary.id, 's3')
+assert.equal(vgroupRowElements[0].props.pinned, true)
+assert.equal(vgroupRowElements[1].props.summary.id, 's1')
+assert.equal(vgroupRowElements[1].props.pinned, false)
+const vgroupRenderedRow = mod.__test.RecentRow(vgroupRowElements[0].props)
+assert.equal(findButtonByLabel(vgroupRenderedRow, 'unpin').props['aria-pressed'], true)
+const vgroupRenderedPlainRow = mod.__test.RecentRow(vgroupRowElements[1].props)
+assert.equal(findButtonByLabel(vgroupRenderedPlainRow, 'pin').props['aria-pressed'], false)
+
+const fakeHeader = {
+  getAttribute(name) { return name === 'data-row-key' ? 'workspace:w1' : name === 'aria-expanded' ? 'true' : null },
+  parentElement: null,
+  nextSibling: null,
+}
+fakeHeader.parentElement = { querySelectorAll: () => [] }
+const fakeList = { querySelectorAll: selector => selector === '[data-row-key^="workspace:"]' ? [fakeHeader] : [] }
+const fakeDoc = {
+  querySelector: selector => selector === '[data-sidebar-list-area] [role="tree"]' ? fakeList : null,
+}
+const targets = mod.__test.findWorkspaceGroupTargets(fakeDoc)
+assert.equal(targets.length, 1)
+assert.equal(targets[0].workspaceId, 'w1')
 
 cleanups.forEach(dispose => { dispose() })
 console.log('pin-session-header client check passed')

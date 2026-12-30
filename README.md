@@ -4,6 +4,8 @@ Adds a pin/unpin button to the right side of the DeepSeek Harness conversation h
 
 Adds a "最近" (Recent) section above the Workspaces section in the sidebar: pinned sessions appear first in pin order, followed by up to five recently updated non-archived sessions from the last seven days. Clicking a row opens that session and highlights it as the current conversation. Recent rows mirror the native session row: 32px height, the leading status-dot slot, title spacing, the resting time and pin indicator, and a 24px hover action strip with 12px gaps. Normally a row shows its status dot, pin indicator and relative update time; hovering, focusing, or selecting it reveals archive, pin/unpin, and a More menu that opens the native session context menu (rename, fork, copy ID, archive, pin, and other registered session actions).
 
+Each workspace also supports virtual session groups. A "新建分组" row under the workspace header creates a folder; folder actions add or remove sessions, rename, collapse, and delete the group (sessions are kept). A session belongs to at most one group, grouped sessions are hidden from the workspace's native flat list, and the group folders state is stored by the host plugin under the DSH home directory.
+
 ## Install
 
 Install as a DSH bundle; no build step or runtime dependency is required. Either add the repository with `dsh plugin add https://github.com/MiakoVoid/dsh-pin-session-header`, or download a release tarball and install it as a local bundle. Restart DSH after installation.
