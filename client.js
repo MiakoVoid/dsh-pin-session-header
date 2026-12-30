@@ -76,9 +76,9 @@ window.__ModuleLoader__.load({
 @keyframes dsh-recent-spin{to{transform:rotate(360deg)}}
 .dsh-recent-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 12px 0 var(--dsh-sidebar-label-gap,4px)}
 .dsh-recent-row:hover .dsh-recent-title,.dsh-recent-row:focus-within .dsh-recent-title,.dsh-recent-row[data-selected='true'] .dsh-recent-title{text-overflow:clip}
-.dsh-recent-resting{flex:none;display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.dsh-recent-resting{flex:none;display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-tertiary)}
 .dsh-recent-pin-indicator{display:inline-flex;flex:none;align-items:center;justify-content:center;width:16px;height:20px;margin-left:0;color:var(--dsw-alias-label-caption)}
-.dsh-recent-time{flex:none;white-space:nowrap}
+.dsh-recent-time{flex:none;white-space:nowrap;font-size:10px;line-height:16px;color:var(--dsw-alias-label-tertiary);margin-inline-end:-1px}
 .dsh-recent-actions{flex:none;display:none;align-items:center;gap:12px;height:20px;margin-left:1px}
 .dsh-recent-row:focus-within{background:var(--dsw-alias-interactive-bg-hover)}
 .dsh-recent-row[data-selected='true']{background:var(--dsw-alias-interactive-bg-hover)}

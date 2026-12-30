@@ -1,6 +1,6 @@
 {
   "name": "dsh-pin-session-header",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Adds a Recent section above Workspaces with pinned sessions first and native session actions, plus a pin/unpin button in the conversation header.",
   "license": "MIT",
   "repository": {
