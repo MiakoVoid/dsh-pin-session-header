@@ -414,8 +414,10 @@ const vgroupRows = mod.__test.groupSessionRows(
 )
 assert.equal(JSON.stringify(vgroupRows.map(row => [row.summary.id, row.pinned])), JSON.stringify([['s3', true], ['s1', false]]))
 
+const vgroupHeaderHost = { id: 'headerHost' }
 const vgroupSection = mod.__test.VirtualGroupsForWorkspace({
   workspaceId: 'w1',
+  headerHost: vgroupHeaderHost,
   groupStore,
   useWorkspaces: selector => selector({
     items: [vgroupWorkspace],
@@ -434,6 +436,12 @@ const vgroupSection = mod.__test.VirtualGroupsForWorkspace({
   now: NOW,
 })
 assert.ok(vgroupSection)
+const vgroupHeaderPortal = vgroupSection.children.find(child => child && child.type === 'portal' && child.container === vgroupHeaderHost)
+assert.ok(vgroupHeaderPortal)
+assert.equal(vgroupHeaderPortal.child.type, 'button')
+assert.equal(vgroupHeaderPortal.child.props.className, 'dsh-vgroup-header-add')
+assert.equal(vgroupHeaderPortal.child.props.title, 'newGroup')
+assert.equal(vgroupHeaderPortal.child.props['aria-label'], 'newGroup')
 const vgroupRowElements = findRowElements(vgroupSection)
 assert.equal(vgroupRowElements.length, 2)
 assert.equal(vgroupRowElements[0].props.summary.id, 's3')

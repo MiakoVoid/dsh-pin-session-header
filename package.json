@@ -1,6 +1,6 @@
 {
   "name": "dsh-pin-session-header",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Adds a Recent section above Workspaces, virtual session groups under each workspace, and a pin/unpin button in the conversation header.",
   "license": "MIT",
   "repository": {

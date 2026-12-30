@@ -141,8 +141,11 @@ window.__ModuleLoader__.load({
 .dsh-vgroup-icon-button svg{display:block;flex:none}
 .dsh-vgroup-input{flex:1;min-width:0;height:24px;margin-left:4px;padding:0 6px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-xs,6px);background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-label-primary);font:inherit;outline:none;box-sizing:border-box}
 .dsh-vgroup-input:focus{border-color:var(--dsw-alias-label-tertiary)}
-.dsh-vgroup-add{display:flex;align-items:center;gap:4px;width:100%;height:28px;margin:2px 0 0;padding:0 8px;padding-inline-start:calc(var(--dsh-sidebar-row-padding,8px) - var(--dsh-sidebar-paint-inset,0px) + var(--dsh-workspace-indent,0px) + 8px);border:0;border-radius:var(--dsw-radius-md,12px);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;text-align:left;cursor:pointer;box-sizing:border-box}
-.dsh-vgroup-add:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsh-vgroup-header-slot{display:inline-flex;flex:none;align-items:center;min-width:0;margin-left:4px}
+.dsh-vgroup-header-add{display:inline-flex;flex:none;align-items:center;gap:4px;max-width:100%;height:24px;margin:0;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;box-sizing:border-box}
+.dsh-vgroup-header-add:hover,.dsh-vgroup-header-add:focus-visible{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);outline:none}
+.dsh-vgroup-header-input{flex:none;width:88px;height:22px;margin:0;padding:0 4px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-xs,6px);background:var(--dsw-alias-bg-base,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none;box-sizing:border-box}
+.dsh-vgroup-header-input:focus{border-color:var(--dsw-alias-label-tertiary)}
 .dsh-vgroup-sessions{display:flex;flex-direction:column;gap:2px}
 .dsh-vgroup-sessions .dsh-recent-row{padding-inline-start:calc(var(--dsh-sidebar-row-padding,8px) - var(--dsh-sidebar-paint-inset,0px) + var(--dsh-workspace-indent,0px) + 16px)}
 .dsh-vgroup-picker{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px;padding:4px;border:1px solid var(--dsw-alias-border-l1,transparent);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-base,transparent);box-sizing:border-box}
@@ -771,8 +774,8 @@ window.__ModuleLoader__.load({
         setEditing(null)
         setDraft('')
       }
-      const inputProps = (label) => ({
-        className: 'dsh-vgroup-input',
+      const inputProps = (label, className = 'dsh-vgroup-input') => ({
+        className,
         value: draft,
         autoFocus: true,
         maxLength: GROUP_NAME_LIMIT,
@@ -781,6 +784,7 @@ window.__ModuleLoader__.load({
         onChange: (event) => { setDraft(event && event.target ? event.target.value : '') },
         onKeyDown: (event) => {
           if (!event) return
+          if (event.stopPropagation) event.stopPropagation()
           if (event.key === 'Enter') {
             if (event.preventDefault) event.preventDefault()
             commitEdit()
@@ -876,18 +880,24 @@ window.__ModuleLoader__.load({
               useSessionStatus,
             }))))
       })
-      const newGroupNode = editing && editing.kind === 'new'
-        ? h('div', { key: 'new-group', className: 'dsh-vgroup-folder' },
-          h('span', { className: 'dsh-vgroup-toggle' },
-            h('span', { className: 'dsh-vgroup-chevron' }, h(ChevronIcon, { open: false })),
-            h('span', { className: 'dsh-vgroup-folder-icon' }, h(FolderIcon, { open: false })),
-            h('input', inputProps(t('newGroup')))))
-        : h('button', { type: 'button', className: 'dsh-vgroup-add', onClick: startNew },
-          h(PlusIcon, { size: 12 }), h('span', null, t('newGroup')))
+      const newGroupControl = editing && editing.kind === 'new'
+        ? h('span', { onClick: (event) => { if (event && event.stopPropagation) event.stopPropagation() } },
+          h('input', inputProps(t('newGroup'), 'dsh-vgroup-header-input')))
+        : h('button', {
+          type: 'button',
+          className: 'dsh-vgroup-header-add',
+          title: t('newGroup'),
+          'aria-label': t('newGroup'),
+          onClick: (event) => {
+            if (event && event.stopPropagation) event.stopPropagation()
+            startNew()
+          },
+        }, h(PlusIcon, { size: 12 }), h('span', null, t('newGroup')))
       return h(React.Fragment, null,
         h('style', null, VIRTUAL_CSS),
-        h('div', { className: 'dsh-vgroup-list' }, groupNodes, newGroupNode),
-        actions.error && h('span', { className: 'dsh-vgroup-error', role: 'status' }, t(actions.error)))
+        h('div', { className: 'dsh-vgroup-list' }, groupNodes),
+        actions.error && h('span', { className: 'dsh-vgroup-error', role: 'status' }, t(actions.error)),
+        props.headerHost && createPortal(newGroupControl, props.headerHost, `vgroup-header:${workspaceId}`))
     }
 
     function findWorkspaceGroupTargets(doc) {
@@ -912,6 +922,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         let stopped = false
         const entries = new Map()
+        const headerEntries = new Map()
         const sync = () => {
           if (stopped) return
           const targets = findWorkspaceGroupTargets(document)
@@ -927,12 +938,28 @@ window.__ModuleLoader__.load({
             }
             if (header.nextSibling !== host) section.insertBefore(host, header.nextSibling)
             host.style.display = header.getAttribute('aria-expanded') === 'false' ? 'none' : ''
-            next.set(workspaceId, host)
+            let headerHost = headerEntries.get(workspaceId)
+            if (!headerHost || headerHost.parentElement !== header) {
+              if (headerHost) headerHost.remove()
+              headerHost = document.createElement('div')
+              headerHost.className = 'dsh-vgroup-header-slot'
+              headerHost.setAttribute('data-dsh-vgroup-header-host', workspaceId)
+              header.appendChild(headerHost)
+              headerEntries.set(workspaceId, headerHost)
+            }
+            headerHost.style.display = header.getAttribute('aria-expanded') === 'false' ? 'none' : ''
+            next.set(workspaceId, { element: host, headerElement: headerHost })
           }
           for (const [workspaceId, host] of Array.from(entries)) {
             if (!next.has(workspaceId)) {
               host.remove()
               entries.delete(workspaceId)
+            }
+          }
+          for (const [workspaceId, headerHost] of Array.from(headerEntries)) {
+            if (!next.has(workspaceId)) {
+              headerHost.remove()
+              headerEntries.delete(workspaceId)
             }
           }
           const assigned = new Set()
@@ -947,9 +974,10 @@ window.__ModuleLoader__.load({
               else row.removeAttribute('data-dsh-vgroup-hidden')
             }
           }
-          const list = Array.from(next, ([workspaceId, element]) => ({ workspaceId, element }))
+          const list = Array.from(next, ([workspaceId, value]) => ({ workspaceId, element: value.element, headerElement: value.headerElement }))
           setHosts(previous => previous.length === list.length
-            && previous.every((item, index) => item.workspaceId === list[index].workspaceId && item.element === list[index].element)
+            && previous.every((item, index) => item.workspaceId === list[index].workspaceId
+              && item.element === list[index].element && item.headerElement === list[index].headerElement)
             ? previous
             : list)
         }
@@ -961,6 +989,7 @@ window.__ModuleLoader__.load({
           clearInterval(timer)
           unsubscribe()
           for (const host of entries.values()) host.remove()
+          for (const headerHost of headerEntries.values()) headerHost.remove()
           if (typeof document.querySelectorAll === 'function') {
             for (const row of Array.from(document.querySelectorAll('[data-dsh-vgroup-hidden]'))) row.removeAttribute('data-dsh-vgroup-hidden')
           }
@@ -971,8 +1000,8 @@ window.__ModuleLoader__.load({
         return () => clearInterval(timer)
       }, [])
       if (hosts.length === 0) return null
-      return h(React.Fragment, null, hosts.map(({ workspaceId, element }) => createPortal(
-        h(VirtualGroupsForWorkspace, { ...props, key: workspaceId, workspaceId, now }),
+      return h(React.Fragment, null, hosts.map(({ workspaceId, element, headerElement }) => createPortal(
+        h(VirtualGroupsForWorkspace, { ...props, key: workspaceId, workspaceId, now, headerHost: headerElement }),
         element,
         workspaceId)))
     }
